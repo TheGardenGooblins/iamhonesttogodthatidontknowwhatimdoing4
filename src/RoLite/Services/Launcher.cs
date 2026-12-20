@@ -4,9 +4,9 @@ using RoLite.Models;
 
 namespace RoLite.Services;
 
-public enum LaunchMode { Play, Follow }
+public enum LaunchMode { Play, Follow, App }
 
-public enum TargetKind { Place, Job, PrivateLink, ShareLink, Follow }
+public enum TargetKind { Place, Job, PrivateLink, ShareLink, Follow, App }
 
 public sealed record LaunchTarget(TargetKind Kind, long PlaceId = 0, string? JobId = null, string? Code = null, long UserId = 0)
 {
@@ -16,6 +16,7 @@ public sealed record LaunchTarget(TargetKind Kind, long PlaceId = 0, string? Job
         TargetKind.Job => $"server {JobId![..8]}… in place {PlaceId}",
         TargetKind.PrivateLink or TargetKind.ShareLink => "private server",
         TargetKind.Follow => $"user {UserId}",
+        TargetKind.App => "the Roblox app",
         _ => "",
     };
 }
@@ -29,6 +30,8 @@ public static partial class Launcher
     /// </summary>
     public static async Task<LaunchTarget> ParseAsync(LaunchMode mode, string target, string jobBox, CancellationToken ct = default)
     {
+        if (mode == LaunchMode.App) return new(TargetKind.App);
+
         target = target.Trim();
         jobBox = jobBox.Trim();
         if (target.Length == 0) throw new FormatException(mode == LaunchMode.Follow ? "Enter a username or user ID to follow." : "Enter a place ID or game link.");
@@ -82,6 +85,16 @@ public static partial class Launcher
             accessCode = await RobloxApi.TryGetPrivateServerAccessCodeAsync(t.PlaceId, t.Code!, account.Cookie, ct);
 
         var ticket = await RobloxApi.GetAuthTicketAsync(account.Cookie, ct);
+        var launchTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        if (t.Kind == TargetKind.App)
+        {
+            // Opens Roblox's own home screen signed in as this account (no game).
+            Start($"roblox-player:1+launchmode:app+gameinfo:{ticket}+launchtime:{launchTime}"
+                  + $"+browsertrackerid:{tracker}+robloxLocale:en_us+gameLocale:en_us");
+            account.LastUsed = DateTime.Now;
+            return;
+        }
 
         const string baseUrl = "https://www.roblox.com/Game/PlaceLauncher.ashx";
         var launcherUrl = t.Kind switch
@@ -95,11 +108,16 @@ public static partial class Launcher
             _ => throw new ArgumentOutOfRangeException(nameof(target)),
         };
 
-        var launchTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var uri = $"roblox-player:1+launchmode:play+gameinfo:{ticket}+launchtime:{launchTime}"
                 + $"+placelauncherurl:{Uri.EscapeDataString(launcherUrl)}+browsertrackerid:{tracker}"
                 + "+robloxLocale:en_us+gameLocale:en_us+channel:+LaunchExp:InApp";
 
+        Start(uri);
+        account.LastUsed = DateTime.Now;
+    }
+
+    private static void Start(string uri)
+    {
         try
         {
             Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true })?.Dispose();
@@ -108,8 +126,6 @@ public static partial class Launcher
         {
             throw new InvalidOperationException("Roblox doesn't seem to be installed (roblox-player: links aren't registered).");
         }
-
-        account.LastUsed = DateTime.Now;
     }
 
     public static int CloseAllRoblox()

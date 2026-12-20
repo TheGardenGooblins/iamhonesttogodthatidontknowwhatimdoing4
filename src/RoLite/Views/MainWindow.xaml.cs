@@ -499,7 +499,10 @@ public partial class MainWindow : Window
     {
         if (!IsInitialized || JobColumn is null) return;
         var follow = ModeFollow.IsChecked == true;
-        JobBox.Visibility = follow ? Visibility.Collapsed : Visibility.Visible;
+        var app = ModeApp.IsChecked == true;
+        TargetBox.Visibility = app ? Visibility.Collapsed : Visibility.Visible;
+        AppModeNote.Visibility = app ? Visibility.Visible : Visibility.Collapsed;
+        JobBox.Visibility = follow || app ? Visibility.Collapsed : Visibility.Visible;
         JobColumn.Width = follow ? new GridLength(0) : new GridLength(0.75, GridUnitType.Star);
         TargetBox.Tag = follow ? "Username, user ID or profile link to follow" : "Place ID, game link or private server link";
     }
@@ -530,7 +533,9 @@ public partial class MainWindow : Window
         LaunchTarget target;
         try
         {
-            target = await Launcher.ParseAsync(ModeFollow.IsChecked == true ? LaunchMode.Follow : LaunchMode.Play,
+            var mode = ModeApp.IsChecked == true ? LaunchMode.App
+                     : ModeFollow.IsChecked == true ? LaunchMode.Follow : LaunchMode.Play;
+            target = await Launcher.ParseAsync(mode,
                                                TargetBox.Text, JobBox.Text);
         }
         catch (FormatException ex) { ShowToast(ex.Message, error: true); TargetBox.Focus(); return; }
@@ -538,7 +543,8 @@ public partial class MainWindow : Window
 
         if (accounts.Count > 1 && !MultiInstance.IsEnabled &&
             !Dialog.Confirm(this, "Multi-Roblox is off",
-                "Each new client will close the previous one. Launch anyway?", "Launch anyway"))
+                "Some Roblox versions allow only one window, so a new one may close the previous one. " +
+                "If that happens, close Roblox and turn Multi-Roblox on. Launch anyway?", "Launch anyway"))
             return;
 
         SaveSettings();
@@ -560,7 +566,9 @@ public partial class MainWindow : Window
                     await Launcher.LaunchAsync(acc, target, ct);
                     acc.State = AccountState.Valid;
                     ok++;
-                    if (accounts.Count == 1) ShowToast($"Launching {acc.Title} into {target.Describe()}");
+                    if (accounts.Count == 1)
+                        ShowToast(target.Kind == TargetKind.App ? $"Opening the Roblox app as {acc.Title}"
+                                                                : $"Launching {acc.Title} into {target.Describe()}");
                 }
                 catch (OperationCanceledException) { break; }
                 catch (RobloxAuthException ex) { acc.State = AccountState.Invalid; ShowToast($"{acc.Title}: {ex.Message}", error: true); }
@@ -773,7 +781,7 @@ public partial class MainWindow : Window
         SearchBox.Text = "zzz"; await Tick(); SearchBox.Text = "";
 
         // Launch dock modes, toast, settings flyout, menus.
-        ModeFollow.IsChecked = true; await Tick(); ModePlay.IsChecked = true;
+        ModeFollow.IsChecked = true; await Tick(); ModeApp.IsChecked = true; await Tick(); ModePlay.IsChecked = true;
         ShowToast("Smoke test"); ShowToast("Smoke error", error: true);
         SettingsPopup.IsOpen = true; await Tick(); SettingsPopup.IsOpen = false;
         OnAddClicked(this, new RoutedEventArgs()); await Tick(); AddBtn.ContextMenu!.IsOpen = false;

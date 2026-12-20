@@ -334,6 +334,13 @@
                                         <TextBlock Text="Follow user"/>
                                     </StackPanel>
                                 </RadioButton>
+                                <RadioButton x:Name="ModeApp" Style="{StaticResource Segment}" GroupName="mode" Checked="OnModeChanged"
+                                             ToolTip="Open Roblox's home screen, signed in as each selected account">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE80F;" FontSize="11" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Roblox app"/>
+                                    </StackPanel>
+                                </RadioButton>
                             </StackPanel>
                         </Border>
                         <TextBlock x:Name="LaunchHint" Grid.Column="1" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource MutedText}" FontSize="11"/>
@@ -346,6 +353,11 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBox x:Name="TargetBox" Tag="Place ID, game link or private server link" KeyDown="OnLaunchBoxKeyDown"/>
+                        <Border x:Name="AppModeNote" Grid.ColumnSpan="2" Visibility="Collapsed" Background="{StaticResource Surface2}"
+                                CornerRadius="{StaticResource Radius}" Padding="12,0" MinHeight="34">
+                            <TextBlock VerticalAlignment="Center" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis"
+                                       Text="Opens the Roblox home screen, one window per selected account"/>
+                        </Border>
                         <TextBox x:Name="JobBox" Grid.Column="1" Margin="8,0,0,0" Tag="Job ID (optional)" KeyDown="OnLaunchBoxKeyDown"/>
                         <Button x:Name="LaunchBtn" Grid.Column="2" Margin="8,0,0,0" Style="{StaticResource PrimaryBtn}" MinWidth="130"
                                 Click="OnLaunchClicked" IsEnabled="False">
