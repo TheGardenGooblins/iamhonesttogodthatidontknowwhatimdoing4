@@ -124,8 +124,29 @@ public static partial class Launcher
         account.LastUsed = DateTime.Now;
     }
 
+    /// <summary>A specific RobloxPlayerBeta.exe to run; null/empty = whatever Windows has registered for roblox-player: links.</summary>
+    public static string? ClientExe { get; set; }
+
     private static void Start(string uri)
     {
+        if (!string.IsNullOrEmpty(ClientExe))
+        {
+            if (!File.Exists(ClientExe))
+                throw new InvalidOperationException(
+                    $"The chosen Roblox version ({Path.GetFileName(Path.GetDirectoryName(ClientExe))}) is gone. " +
+                    "Roblox deletes old versions when it updates. Pick another in Settings → Roblox client.");
+
+            // Same as what Windows does for a roblox-player: link, just with our chosen exe.
+            var psi = new ProcessStartInfo(ClientExe)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetDirectoryName(ClientExe)!,
+            };
+            psi.ArgumentList.Add(uri);
+            Process.Start(psi)?.Dispose();
+            return;
+        }
+
         try
         {
             Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true })?.Dispose();

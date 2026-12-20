@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         VersionText.Text = $"Account Manager · v{v.Major}.{v.Minor}.{v.Build}";
 
         _settings = Storage.LoadSettings();
+        Launcher.ClientExe = _settings.ClientExe;
         // Never open larger than the screen (minus a margin), even if a bigger size was saved.
         var area = SystemParameters.WorkArea;
         MinWidth = Math.Min(MinWidth, area.Width);
@@ -51,6 +52,7 @@ public partial class MainWindow : Window
         JobBox.Text = _settings.LastJobId;
         ValidateToggle.IsChecked = _settings.ValidateOnStartup;
         DelayBox.Text = _settings.LaunchDelaySeconds.ToString();
+        UpdateClientText();
 
         _view = CollectionViewSource.GetDefaultView(_accounts);
         _view.Filter = Filter;
@@ -604,6 +606,7 @@ public partial class MainWindow : Window
     {
         var parts = new List<string> { MultiInstance.IsEnabled ? "Multi-Roblox on" : "Multi-Roblox off" };
         parts.Add($"{_settings.LaunchDelaySeconds}s between launches");
+        if (_settings.ClientExe.Length > 0) parts.Add(Path.GetFileName(Path.GetDirectoryName(_settings.ClientExe)) ?? "custom client");
         LaunchHint.Text = string.Join("  ·  ", parts);
     }
 
@@ -715,6 +718,71 @@ public partial class MainWindow : Window
         UpdateLaunchHint();
     }
 
+    private ContextMenu? _clientMenu;
+
+    private void OnPickClient(object sender, RoutedEventArgs e)
+    {
+        var icon = (Style)FindResource("Icon");
+        MenuItem Item(string title, string? detail, bool selected, Action onClick)
+        {
+            var header = new StackPanel();
+            header.Children.Add(new TextBlock { Text = title });
+            if (detail is not null)
+                header.Children.Add(new TextBlock { Text = detail, FontSize = 11, Foreground = (Brush)FindResource("Muted") });
+            var item = new MenuItem { Header = header, Icon = selected ? new TextBlock { Style = icon, Text = "\uE73E" } : null };
+            item.Click += (_, _) => onClick();
+            return item;
+        }
+
+        var current = _settings.ClientExe;
+        var menu = new ContextMenu { PlacementTarget = ClientBtn, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        menu.Items.Add(Item("Default", "Whatever Roblox (or Bloxstrap) registered", current.Length == 0, () => SetClient("")));
+        menu.Items.Add(new Separator());
+
+        var clients = RobloxClients.Detect();
+        foreach (var c in clients)
+            menu.Items.Add(Item(c.Folder, $"{c.Source} · {c.Modified:yyyy-MM-dd}{(c.IsRegistered ? " · current default" : "")}",
+                                string.Equals(c.Exe, current, StringComparison.OrdinalIgnoreCase), () => SetClient(c.Exe)));
+        if (clients.Count == 0)
+            menu.Items.Add(new MenuItem { Header = "No installed versions found", IsEnabled = false });
+
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item("Browse…", "Pick a RobloxPlayerBeta.exe anywhere", false, BrowseClient));
+
+        _clientMenu = menu;
+        menu.IsOpen = true;
+    }
+
+    private void BrowseClient()
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var dlg = new OpenFileDialog
+        {
+            Title = "Select RobloxPlayerBeta.exe",
+            Filter = "Roblox player|RobloxPlayerBeta.exe|Programs|*.exe",
+            InitialDirectory = Directory.Exists(Path.Combine(local, "Roblox", "Versions")) ? Path.Combine(local, "Roblox", "Versions") : local,
+        };
+        if (dlg.ShowDialog(this) == true) SetClient(dlg.FileName);
+    }
+
+    private void SetClient(string exe)
+    {
+        _settings.ClientExe = exe;
+        Launcher.ClientExe = exe;
+        SaveSettings();
+        UpdateClientText();
+        UpdateLaunchHint();
+        ShowToast(exe.Length == 0 ? "Using Roblox's default launcher" : $"Launching with {Path.GetFileName(Path.GetDirectoryName(exe))}");
+    }
+
+    private void UpdateClientText()
+    {
+        var exe = _settings.ClientExe;
+        ClientText.Text = exe.Length == 0 ? "Default (Roblox's own launcher)"
+                        : Path.GetFileName(Path.GetDirectoryName(exe)) + (File.Exists(exe) ? "" : "  (missing!)");
+        ClientText.ToolTip = exe.Length == 0 ? null : exe;
+    }
+
     private void OnDigitsOnly(object sender, TextCompositionEventArgs e) => e.Handled = !e.Text.All(char.IsDigit);
 
     private void OnOpenDataFolder(object sender, RoutedEventArgs e) => OpenUrl(Storage.DataDir);
@@ -783,7 +851,9 @@ public partial class MainWindow : Window
         // Launch dock modes, toast, settings flyout, menus.
         ModeFollow.IsChecked = true; await Tick(); ModeApp.IsChecked = true; await Tick(); ModePlay.IsChecked = true;
         ShowToast("Smoke test"); ShowToast("Smoke error", error: true);
-        SettingsPopup.IsOpen = true; await Tick(); SettingsPopup.IsOpen = false;
+        SettingsPopup.IsOpen = true; await Tick();
+        OnPickClient(ClientBtn, new RoutedEventArgs()); await Tick(); _clientMenu!.IsOpen = false;
+        SettingsPopup.IsOpen = false;
         OnAddClicked(this, new RoutedEventArgs()); await Tick(); AddBtn.ContextMenu!.IsOpen = false;
         AccountList.ContextMenu.PlacementTarget = AccountList;
         AccountList.ContextMenu.IsOpen = true; await Tick(); AccountList.ContextMenu.IsOpen = false;

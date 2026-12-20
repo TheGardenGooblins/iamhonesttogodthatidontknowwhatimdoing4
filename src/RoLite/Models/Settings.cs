@@ -4,6 +4,8 @@ public sealed class Settings
 {
     public bool MultiRoblox { get; set; } = true;
     public int LaunchDelaySeconds { get; set; } = 8;
+    /// <summary>Full path of a RobloxPlayerBeta.exe to launch with; empty = Roblox's registered launcher.</summary>
+    public string ClientExe { get; set; } = "";
     public bool ValidateOnStartup { get; set; } = true;
     public string LastTarget { get; set; } = "";
     public string LastJobId { get; set; } = "";

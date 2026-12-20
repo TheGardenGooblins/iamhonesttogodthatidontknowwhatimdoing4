@@ -155,6 +155,18 @@
                                          PreviewTextInput="OnDigitsOnly"/>
                             </Grid>
 
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <TextBlock Text="Roblox client"/>
+                                    <TextBlock x:Name="ClientText" Style="{StaticResource MutedText}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <Button x:Name="ClientBtn" Grid.Column="1" Content="Change" Height="28" Padding="10,0" FontSize="12" Click="OnPickClient"/>
+                            </Grid>
+
                             <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,14"/>
 
                             <Button Style="{StaticResource GhostBtn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnImportLegacy">
