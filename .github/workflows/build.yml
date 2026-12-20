@@ -1,0 +1,44 @@
+name: build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish (small, needs .NET 8 Desktop Runtime)
+        run: dotnet publish src/RoLite/RoLite.csproj -c Release -r win-x64 -o out/small
+
+      - name: Publish (self-contained, no runtime needed)
+        run: dotnet publish src/RoLite/RoLite.csproj -c Release -r win-x64 --self-contained true -o out/standalone
+
+      - name: Package
+        shell: pwsh
+        run: |
+          Compress-Archive out/small/RoLite.exe RoLite-win-x64.zip
+          Compress-Archive out/standalone/RoLite.exe RoLite-win-x64-standalone.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoLite
+          path: "*.zip"
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: "*.zip"

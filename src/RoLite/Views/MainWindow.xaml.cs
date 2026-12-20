@@ -1,0 +1,731 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using RoLite.Models;
+using RoLite.Services;
+
+namespace RoLite.Views;
+
+public sealed record GroupItem(string Key, string Name, string Glyph, int Count);
+
+public partial class MainWindow : Window
+{
+    private const string AllKey = "\u0001all";
+
+    private readonly ObservableCollection<Account> _accounts = new();
+    private readonly ObservableCollection<GroupItem> _groups = new();
+    private readonly ICollectionView _view;
+    private readonly Settings _settings;
+    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(3) };
+
+    private string _groupKey = AllKey;
+    private bool _loaded;
+    private bool _suppressToggle;
+    private CancellationTokenSource? _launchCts;
+    private int _toastId;
+    private int _clockTicks;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        _settings = Storage.LoadSettings();
+        Width = Math.Max(MinWidth, _settings.WindowWidth);
+        Height = Math.Max(MinHeight, _settings.WindowHeight);
+        TargetBox.Text = _settings.LastTarget;
+        JobBox.Text = _settings.LastJobId;
+        ValidateToggle.IsChecked = _settings.ValidateOnStartup;
+        DelayBox.Text = _settings.LaunchDelaySeconds.ToString();
+
+        _view = CollectionViewSource.GetDefaultView(_accounts);
+        _view.Filter = Filter;
+        AccountList.ItemsSource = _view;
+        GroupList.ItemsSource = _groups;
+
+        _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); SaveAccounts(); };
+        _clock.Tick += (_, _) => OnClock();
+        _accounts.CollectionChanged += (_, e) =>
+        {
+            if (e.NewItems != null) foreach (Account a in e.NewItems) a.PropertyChanged += OnAccountChanged;
+            if (e.OldItems != null) foreach (Account a in e.OldItems) a.PropertyChanged -= OnAccountChanged;
+            RebuildGroups();
+            UpdateCounts();
+        };
+
+        StateChanged += (_, _) => MaxBtn.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+        PreviewKeyDown += OnPreviewKeyDown;
+        Loaded += OnLoaded;
+        Closing += OnClosing;
+    }
+
+    // ───────────────────────── Startup / shutdown ─────────────────────────
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!LoadAccounts()) { Close(); return; }
+
+        _suppressToggle = true;
+        MultiToggle.IsChecked = _settings.MultiRoblox && TryEnableMulti(showError: false);
+        _suppressToggle = false;
+
+        _loaded = true;
+        RebuildGroups();
+        UpdateCounts();
+        UpdateSelectionUi();
+        UpdateLaunchHint();
+        OnClock();
+        _clock.Start();
+
+        if (_settings.ValidateOnStartup) await ValidateAsync(_accounts.ToList());
+        else await LoadAvatarsAsync(_accounts.ToList());
+    }
+
+    private bool LoadAccounts()
+    {
+        try
+        {
+            foreach (var a in Storage.LoadAccounts()) _accounts.Add(a);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            var fresh = Dialog.Confirm(this, "Couldn't open your accounts",
+                ex.Message + "\n\nStart with an empty list? The old file is kept, renamed, in the data folder.",
+                "Start fresh", danger: true);
+            if (!fresh) return false;
+            try { Storage.QuarantineAccounts(); } catch { return false; }
+            return true;
+        }
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        _launchCts?.Cancel();
+        CommitPendingEdits();
+        if (_saveTimer.IsEnabled) { _saveTimer.Stop(); SaveAccounts(); }
+
+        if (WindowState == WindowState.Normal)
+        {
+            _settings.WindowWidth = Width;
+            _settings.WindowHeight = Height;
+        }
+        SaveSettings();
+    }
+
+    private void SaveAccounts()
+    {
+        if (!_loaded) return;
+        try { Storage.SaveAccounts(_accounts); }
+        catch (Exception ex) { ShowToast("Couldn't save: " + ex.Message, error: true); }
+    }
+
+    private void SaveSettings()
+    {
+        _settings.LastTarget = TargetBox.Text.Trim();
+        _settings.LastJobId = JobBox.Text.Trim();
+        _settings.ValidateOnStartup = ValidateToggle.IsChecked == true;
+        _settings.MultiRoblox = MultiToggle.IsChecked == true;
+        if (int.TryParse(DelayBox.Text, out var d)) _settings.LaunchDelaySeconds = Math.Clamp(d, 0, 120);
+        try { Storage.SaveSettings(_settings); } catch { /* non-critical */ }
+    }
+
+    private void ScheduleSave()
+    {
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private void OnAccountChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(Account.Group):
+                RebuildGroups();
+                ScheduleSave();
+                break;
+            case nameof(Account.Alias) or nameof(Account.Description) or nameof(Account.Cookie)
+                 or nameof(Account.LastUsed) or nameof(Account.Username) or nameof(Account.DisplayName)
+                 or nameof(Account.UserId) or nameof(Account.BrowserTrackerId):
+                ScheduleSave();
+                break;
+        }
+    }
+
+    private void OnClock()
+    {
+        var n = Launcher.RunningRobloxCount();
+        RunningText.Text = n switch { 0 => "No clients running", 1 => "1 client running", _ => $"{n} clients running" };
+        RunningDot.Fill = (Brush)FindResource(n > 0 ? "Success" : "Faint");
+        CloseAllBtn.IsEnabled = n > 0;
+
+        if (++_clockTicks % 20 == 0) foreach (var a in _accounts) a.Tick();
+    }
+
+    // ───────────────────────── Groups / filtering ─────────────────────────
+
+    private bool Filter(object o)
+    {
+        var a = (Account)o;
+        if (_groupKey != AllKey && !string.Equals(a.Group, _groupKey, StringComparison.OrdinalIgnoreCase)) return false;
+
+        var q = SearchBox.Text.Trim();
+        if (q.Length == 0) return true;
+        return Contains(a.Title, q) || Contains(a.Username, q) || Contains(a.DisplayName, q)
+            || Contains(a.Description, q) || Contains(a.Group, q) || a.UserId.ToString() == q;
+
+        static bool Contains(string s, string q) => s.Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void RebuildGroups()
+    {
+        var items = new List<GroupItem> { new(AllKey, "All accounts", "\uE716", _accounts.Count) };
+        var named = _accounts.Where(a => a.HasGroup)
+                             .GroupBy(a => a.Group, StringComparer.OrdinalIgnoreCase)
+                             .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
+        items.AddRange(named.Select(g => new GroupItem(g.First().Group, g.First().Group, "\uE8B7", g.Count())));
+        var ungrouped = _accounts.Count(a => !a.HasGroup);
+        if (items.Count > 1 && ungrouped > 0) items.Add(new GroupItem("", "Ungrouped", "\uE8F4", ungrouped));
+
+        if (items.SequenceEqual(_groups)) return;
+
+        var keep = _groupKey;
+        _groups.Clear();
+        foreach (var i in items) _groups.Add(i);
+
+        var match = _groups.FirstOrDefault(g => string.Equals(g.Key, keep, StringComparison.OrdinalIgnoreCase)) ?? _groups[0];
+        GroupList.SelectedItem = match;
+    }
+
+    private void OnGroupChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (GroupList.SelectedItem is not GroupItem g) return;
+        _groupKey = g.Key;
+        ViewTitle.Text = g.Name;
+        _view.Refresh();
+        UpdateCounts();
+    }
+
+    private void OnSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        _view.Refresh();
+        UpdateCounts();
+    }
+
+    private void UpdateCounts()
+    {
+        var shown = AccountList.Items.Count;
+        ViewCount.Text = shown == 1 ? "1 account" : $"{shown} accounts";
+
+        var empty = shown == 0;
+        EmptyState.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        if (!empty) return;
+
+        var noAccounts = _accounts.Count == 0;
+        EmptyTitle.Text = noAccounts ? "No accounts yet" : "Nothing matches";
+        EmptyBody.Text = noAccounts ? "Sign in with the browser or paste a .ROBLOSECURITY cookie."
+                                    : "Try a different search or group.";
+        EmptyActions.Visibility = noAccounts ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // ───────────────────────── Selection ─────────────────────────
+
+    private List<Account> Selected => AccountList.SelectedItems.Cast<Account>().ToList();
+
+    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateSelectionUi();
+
+    private void UpdateSelectionUi()
+    {
+        var sel = Selected;
+        NoSelection.Visibility = sel.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        DetailsPanel.Visibility = sel.Count == 1 ? Visibility.Visible : Visibility.Collapsed;
+        MultiPanel.Visibility = sel.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (sel.Count == 1) DetailsPanel.DataContext = sel[0];
+        if (sel.Count > 1)
+        {
+            MultiTitle.Text = $"{sel.Count} accounts selected";
+            MultiRemoveText.Text = $"Remove {sel.Count} accounts";
+        }
+
+        if (_launchCts is null)
+        {
+            LaunchBtn.IsEnabled = sel.Count > 0;
+            LaunchText.Text = sel.Count > 1 ? $"Launch {sel.Count}" : "Launch";
+        }
+    }
+
+    private void OnSelectAll(object sender, RoutedEventArgs e)
+    {
+        AccountList.SelectAll();
+        AccountList.Focus();
+    }
+
+    // ───────────────────────── Adding accounts ─────────────────────────
+
+    private void OnAddClicked(object sender, RoutedEventArgs e)
+    {
+        var menu = AddBtn.ContextMenu!;
+        menu.PlacementTarget = AddBtn;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.VerticalOffset = 6;
+        menu.IsOpen = true;
+    }
+
+    private async void OnAddBrowser(object sender, RoutedEventArgs e)
+    {
+        var cookie = LoginWindow.SignIn(this);
+        if (cookie is not null) await AddCookiesAsync(new[] { cookie });
+    }
+
+    private async void OnAddCookie(object sender, RoutedEventArgs e)
+    {
+        var text = Dialog.Prompt(this, "Paste cookies",
+            "One .ROBLOSECURITY cookie per line. Anyone with a cookie can use the account, so only paste your own.",
+            "_|WARNING:-DO-NOT-SHARE-THIS…");
+        if (string.IsNullOrWhiteSpace(text)) return;
+        await AddCookiesAsync(text.Split('\n'));
+    }
+
+    private static string NormalizeCookie(string raw)
+    {
+        var c = raw.Trim().Trim('"', '\'').Trim();
+        const string prefix = ".ROBLOSECURITY=";
+        if (c.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) c = c[prefix.Length..];
+        var semi = c.IndexOf(';');
+        if (semi >= 0) c = c[..semi];
+        return c.Trim();
+    }
+
+    private async Task AddCookiesAsync(IEnumerable<string> raw)
+    {
+        var cookies = raw.Select(NormalizeCookie).Where(c => c.Length > 20).Distinct().ToList();
+        if (cookies.Count == 0) { ShowToast("That doesn't look like a cookie.", error: true); return; }
+
+        ShowToast(cookies.Count == 1 ? "Checking cookie…" : $"Checking {cookies.Count} cookies…", busy: true);
+        int added = 0, updated = 0, failed = 0;
+        var touched = new List<Account>();
+
+        foreach (var cookie in cookies)
+        {
+            RobloxUser? user;
+            try { user = await RobloxApi.GetAuthenticatedUserAsync(cookie); }
+            catch { failed++; continue; }
+            if (user is null) { failed++; continue; }
+
+            var acc = _accounts.FirstOrDefault(a => a.UserId == user.Id);
+            if (acc is null)
+            {
+                acc = new Account { UserId = user.Id };
+                acc.EnsureTrackerId();
+                if (_groupKey != AllKey) acc.Group = _groupKey; // add into the group being viewed
+                _accounts.Add(acc);
+                added++;
+            }
+            else updated++;
+
+            acc.Cookie = cookie;
+            acc.Username = user.Name;
+            acc.DisplayName = user.DisplayName;
+            acc.State = AccountState.Valid;
+            touched.Add(acc);
+        }
+
+        SaveAccounts();
+        var parts = new List<string>();
+        if (added > 0) parts.Add($"Added {added}");
+        if (updated > 0) parts.Add($"updated {updated}");
+        if (failed > 0) parts.Add($"{failed} invalid");
+        var msg = parts.Count == 0 ? "Nothing added" : string.Join(", ", parts);
+        ShowToast(char.ToUpper(msg[0]) + msg[1..], error: added + updated == 0);
+
+        if (touched.Count == 1) { AccountList.SelectedItem = touched[0]; AccountList.ScrollIntoView(touched[0]); }
+        await LoadAvatarsAsync(touched);
+    }
+
+    private async void OnImportLegacy(object sender, RoutedEventArgs e)
+    {
+        SettingsPopup.IsOpen = false;
+        var dlg = new OpenFileDialog
+        {
+            Title = "Select AccountData.json from Roblox Account Manager",
+            Filter = "Roblox Account Manager data|AccountData.json|All files|*.*",
+        };
+        if (dlg.ShowDialog(this) != true) return;
+
+        List<Account> imported;
+        try { imported = LegacyImporter.Import(dlg.FileName); }
+        catch (Exception ex) { Dialog.Show(this, "Import failed", ex.Message, danger: true); return; }
+
+        var fresh = imported.Where(i => i.UserId == 0 || _accounts.All(a => a.UserId != i.UserId)).ToList();
+        foreach (var a in fresh)
+        {
+            a.EnsureTrackerId();
+            _accounts.Add(a);
+        }
+        SaveAccounts();
+        ShowToast($"Imported {fresh.Count} account{(fresh.Count == 1 ? "" : "s")}" +
+                  (imported.Count > fresh.Count ? $" ({imported.Count - fresh.Count} already here)" : ""));
+        await ValidateAsync(fresh);
+    }
+
+    private async void OnResignIn(object sender, RoutedEventArgs e)
+    {
+        if (Selected is not [var acc]) return;
+        var cookie = LoginWindow.SignIn(this);
+        if (cookie is null) return;
+
+        var user = await RobloxApi.GetAuthenticatedUserAsync(cookie);
+        if (user is null) { ShowToast("Sign-in didn't produce a valid cookie.", error: true); return; }
+        if (acc.UserId != 0 && user.Id != acc.UserId)
+        {
+            if (!Dialog.Confirm(this, "Different account",
+                    $"You signed in as @{user.Name}, not {acc.Handle}. Add @{user.Name} as a new account instead?", "Add account"))
+                return;
+            await AddCookiesAsync(new[] { cookie });
+            return;
+        }
+        acc.Cookie = cookie;
+        acc.UserId = user.Id;
+        acc.Username = user.Name;
+        acc.DisplayName = user.DisplayName;
+        acc.State = AccountState.Valid;
+        SaveAccounts();
+        ShowToast($"Updated {acc.Handle}");
+    }
+
+    // ───────────────────────── Validation / avatars ─────────────────────────
+
+    private async void OnRefreshAll(object sender, RoutedEventArgs e)
+    {
+        RefreshBtn.IsEnabled = false;
+        try
+        {
+            var targets = Selected.Count > 1 ? Selected : _accounts.ToList();
+            await ValidateAsync(targets);
+            var bad = targets.Count(a => a.State == AccountState.Invalid);
+            ShowToast(bad == 0 ? $"All {targets.Count} accounts look good" : $"{bad} account(s) need signing in again", error: bad > 0);
+        }
+        finally { RefreshBtn.IsEnabled = true; }
+    }
+
+    private async Task ValidateAsync(IReadOnlyCollection<Account> accounts)
+    {
+        if (accounts.Count == 0) return;
+        using var gate = new SemaphoreSlim(4);
+
+        await Task.WhenAll(accounts.Select(async acc =>
+        {
+            await gate.WaitAsync();
+            try
+            {
+                acc.State = AccountState.Checking;
+                var user = await RobloxApi.GetAuthenticatedUserAsync(acc.Cookie);
+                if (user is null) { acc.State = AccountState.Invalid; return; }
+                acc.UserId = user.Id;
+                acc.Username = user.Name;
+                acc.DisplayName = user.DisplayName;
+                acc.State = AccountState.Valid;
+            }
+            catch { acc.State = AccountState.Unknown; } // offline / rate limited: don't claim it's invalid
+            finally { gate.Release(); }
+        }));
+
+        await LoadAvatarsAsync(accounts);
+    }
+
+    private static async Task LoadAvatarsAsync(IEnumerable<Account> accounts)
+    {
+        var list = accounts.Where(a => a.UserId > 0).ToList();
+        if (list.Count == 0) return;
+        try
+        {
+            var urls = await RobloxApi.GetHeadshotsAsync(list.Select(a => a.UserId));
+            foreach (var a in list)
+                if (urls.TryGetValue(a.UserId, out var u)) a.AvatarUrl = u;
+        }
+        catch { /* avatars are cosmetic */ }
+    }
+
+    // ───────────────────────── Launching ─────────────────────────
+
+    private void OnModeChanged(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized || JobColumn is null) return;
+        var follow = ModeFollow.IsChecked == true;
+        JobBox.Visibility = follow ? Visibility.Collapsed : Visibility.Visible;
+        JobColumn.Width = follow ? new GridLength(0) : new GridLength(0.75, GridUnitType.Star);
+        TargetBox.Tag = follow ? "Username, user ID or profile link to follow" : "Place ID, game link or private server link";
+    }
+
+    private void OnLaunchBoxKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && LaunchBtn.IsEnabled) OnLaunchClicked(sender, e);
+    }
+
+    private void OnListDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(AccountList, d) is ListBoxItem)
+            OnLaunchClicked(sender, e);
+    }
+
+    private async void OnLaunchClicked(object sender, RoutedEventArgs e)
+    {
+        if (_launchCts is not null)
+        {
+            // The dock's launch button doubles as "Stop" while a batch runs; other launch buttons do nothing.
+            if (ReferenceEquals(sender, LaunchBtn)) _launchCts.Cancel();
+            return;
+        }
+
+        var accounts = Selected;
+        if (accounts.Count == 0) { ShowToast("Select an account first.", error: true); return; }
+
+        LaunchTarget target;
+        try
+        {
+            target = await Launcher.ParseAsync(ModeFollow.IsChecked == true ? LaunchMode.Follow : LaunchMode.Play,
+                                               TargetBox.Text, JobBox.Text);
+        }
+        catch (FormatException ex) { ShowToast(ex.Message, error: true); TargetBox.Focus(); return; }
+        catch (Exception ex) { ShowToast("Couldn't look that up: " + ex.Message, error: true); return; }
+
+        if (accounts.Count > 1 && !MultiInstance.IsEnabled &&
+            !Dialog.Confirm(this, "Multi-Roblox is off",
+                "Each new client will close the previous one. Launch anyway?", "Launch anyway"))
+            return;
+
+        SaveSettings();
+        var delay = TimeSpan.FromSeconds(_settings.LaunchDelaySeconds);
+        _launchCts = new CancellationTokenSource();
+        var ct = _launchCts.Token;
+        SetLaunching(true, accounts.Count);
+
+        int ok = 0;
+        try
+        {
+            for (var i = 0; i < accounts.Count; i++)
+            {
+                var acc = accounts[i];
+                acc.IsLaunching = true;
+                try
+                {
+                    LaunchText.Text = accounts.Count > 1 ? $"Stop ({i + 1}/{accounts.Count})" : "Launching…";
+                    await Launcher.LaunchAsync(acc, target, ct);
+                    acc.State = AccountState.Valid;
+                    ok++;
+                    if (accounts.Count == 1) ShowToast($"Launching {acc.Title} into {target.Describe()}");
+                }
+                catch (OperationCanceledException) { break; }
+                catch (RobloxAuthException ex) { acc.State = AccountState.Invalid; ShowToast($"{acc.Title}: {ex.Message}", error: true); }
+                catch (Exception ex) { ShowToast($"{acc.Title}: {ex.Message}", error: true); }
+                finally { acc.IsLaunching = false; }
+
+                if (i < accounts.Count - 1)
+                {
+                    try { await Task.Delay(delay, ct); } catch (OperationCanceledException) { break; }
+                }
+            }
+        }
+        finally
+        {
+            _launchCts.Dispose();
+            _launchCts = null;
+            SetLaunching(false, 0);
+            ScheduleSave();
+        }
+
+        if (accounts.Count > 1) ShowToast($"Launched {ok} of {accounts.Count} accounts", error: ok == 0);
+    }
+
+    private void SetLaunching(bool on, int count)
+    {
+        LaunchGlyph.Text = on && count > 1 ? "\uE71A" : "\uE768";
+        LaunchBtn.IsEnabled = !on || count > 1;
+        TargetBox.IsEnabled = JobBox.IsEnabled = !on;
+        if (!on) UpdateSelectionUi();
+    }
+
+    private void UpdateLaunchHint()
+    {
+        var parts = new List<string> { MultiInstance.IsEnabled ? "Multi-Roblox on" : "Multi-Roblox off" };
+        parts.Add($"{_settings.LaunchDelaySeconds}s between launches");
+        LaunchHint.Text = string.Join("  ·  ", parts);
+    }
+
+    // ───────────────────────── Multi-Roblox / clients ─────────────────────────
+
+    private bool TryEnableMulti(bool showError)
+    {
+        var err = MultiInstance.Enable();
+        if (err is null) return true;
+        if (showError) Dialog.Show(this, "Couldn't enable Multi-Roblox", err, danger: true);
+        return false;
+    }
+
+    private void OnMultiToggled(object sender, RoutedEventArgs e)
+    {
+        if (_suppressToggle) return;
+        if (MultiToggle.IsChecked == true)
+        {
+            if (!TryEnableMulti(showError: true))
+            {
+                _suppressToggle = true;
+                MultiToggle.IsChecked = false;
+                _suppressToggle = false;
+            }
+        }
+        else MultiInstance.Disable();
+
+        _settings.MultiRoblox = MultiToggle.IsChecked == true;
+        SaveSettings();
+        UpdateLaunchHint();
+    }
+
+    private void OnCloseAll(object sender, RoutedEventArgs e)
+    {
+        var n = Launcher.RunningRobloxCount();
+        if (n == 0) return;
+        if (!Dialog.Confirm(this, "Close all Roblox clients?", $"{n} client(s) will be closed immediately.", "Close all", danger: true)) return;
+        var closed = Launcher.CloseAllRoblox();
+        ShowToast($"Closed {closed} client{(closed == 1 ? "" : "s")}");
+        OnClock();
+    }
+
+    // ───────────────────────── Account actions ─────────────────────────
+
+    private void OnRemoveClicked(object sender, RoutedEventArgs e)
+    {
+        var sel = Selected;
+        if (sel.Count == 0) return;
+        var what = sel.Count == 1 ? sel[0].Handle : $"{sel.Count} accounts";
+        if (!Dialog.Confirm(this, $"Remove {what}?",
+                "The saved cookie is deleted from this PC. The Roblox account itself is not affected.", "Remove", danger: true))
+            return;
+
+        foreach (var a in sel) _accounts.Remove(a);
+        SaveAccounts();
+        ShowToast($"Removed {what}");
+    }
+
+    private void OnOpenProfile(object sender, RoutedEventArgs e)
+    {
+        foreach (var a in Selected.Where(a => a.UserId > 0).Take(5))
+            OpenUrl($"https://www.roblox.com/users/{a.UserId}/profile");
+    }
+
+    private void OnCopyUsername(object sender, RoutedEventArgs e) => CopyText(string.Join(Environment.NewLine, Selected.Select(a => a.Username)));
+    private void OnCopyUserId(object sender, RoutedEventArgs e) => CopyText(string.Join(Environment.NewLine, Selected.Select(a => a.UserId)));
+
+    private void CopyText(string text)
+    {
+        if (text.Length == 0) return;
+        try { Clipboard.SetText(text); ShowToast("Copied to clipboard"); }
+        catch { ShowToast("Clipboard is busy, try again.", error: true); }
+    }
+
+    private void OnMoveTop(object sender, RoutedEventArgs e)
+    {
+        var sel = Selected;
+        for (var i = sel.Count - 1; i >= 0; i--)
+            _accounts.Move(_accounts.IndexOf(sel[i]), 0);
+        foreach (var a in sel) AccountList.SelectedItems.Add(a);
+        AccountList.ScrollIntoView(sel[0]);
+        ScheduleSave();
+    }
+
+    private void OnApplyBulkGroup(object sender, RoutedEventArgs e)
+    {
+        var sel = Selected;
+        var group = BulkGroupBox.Text.Trim();
+        foreach (var a in sel) a.Group = group;
+        BulkGroupBox.Clear();
+        _view.Refresh();
+        UpdateCounts();
+        ShowToast(group.Length == 0 ? $"Removed {sel.Count} accounts from their group" : $"Moved {sel.Count} accounts to {group}");
+    }
+
+    private void OnBulkGroupKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) OnApplyBulkGroup(sender, e);
+    }
+
+    // ───────────────────────── Settings ─────────────────────────
+
+    private void OnOpenSettings(object sender, RoutedEventArgs e) => SettingsPopup.IsOpen = !SettingsPopup.IsOpen;
+
+    private void OnSettingsClosed(object? sender, EventArgs e)
+    {
+        SaveSettings();
+        DelayBox.Text = _settings.LaunchDelaySeconds.ToString();
+        UpdateLaunchHint();
+    }
+
+    private void OnDigitsOnly(object sender, TextCompositionEventArgs e) => e.Handled = !e.Text.All(char.IsDigit);
+
+    private void OnOpenDataFolder(object sender, RoutedEventArgs e) => OpenUrl(Storage.DataDir);
+
+    private static void OpenUrl(string target)
+    {
+        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose(); }
+        catch { /* nothing registered */ }
+    }
+
+    // ───────────────────────── Window chrome / keys ─────────────────────────
+
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void OnMaximize(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void OnCloseWindow(object sender, RoutedEventArgs e) => Close();
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        if (ctrl && e.Key == Key.F)
+        {
+            SearchBox.Focus();
+            SearchBox.SelectAll();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && SearchBox.IsKeyboardFocused && SearchBox.Text.Length > 0)
+        {
+            SearchBox.Clear();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Delete && AccountList.IsKeyboardFocusWithin)
+        {
+            OnRemoveClicked(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Pushes any TextBox edit that hasn't lost focus yet into its binding.</summary>
+    private void CommitPendingEdits()
+    {
+        if (Keyboard.FocusedElement is TextBox tb)
+            tb.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+    }
+
+    // ───────────────────────── Toast ─────────────────────────
+
+    private async void ShowToast(string text, bool error = false, bool busy = false)
+    {
+        var id = ++_toastId;
+        ToastText.Text = text;
+        ToastGlyph.Text = error ? "\uE783" : busy ? "\uE895" : "\uE73E";
+        ToastGlyph.Foreground = (Brush)FindResource(error ? "Danger" : busy ? "Accent" : "Success");
+        Toast.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(150)));
+
+        await Task.Delay(error ? 4500 : 2600);
+        if (id != _toastId) return;
+        Toast.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(300)));
+    }
+}
