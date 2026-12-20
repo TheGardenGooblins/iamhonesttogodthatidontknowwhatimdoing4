@@ -73,7 +73,7 @@
                     </Border>
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="RoLite" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="15"/>
-                        <TextBlock Text="Account Manager" Foreground="{StaticResource Faint}" FontSize="11"/>
+                        <TextBlock x:Name="VersionText" Text="Account Manager" Foreground="{StaticResource Faint}" FontSize="11"/>
                     </StackPanel>
                 </StackPanel>
 

@@ -37,6 +37,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        var v = typeof(MainWindow).Assembly.GetName().Version!;
+        VersionText.Text = $"Account Manager · v{v.Major}.{v.Minor}.{v.Build}";
 
         _settings = Storage.LoadSettings();
         // Never open larger than the screen (minus a margin), even if a bigger size was saved.
