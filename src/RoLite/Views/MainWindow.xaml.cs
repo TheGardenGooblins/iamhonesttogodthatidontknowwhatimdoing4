@@ -317,15 +317,16 @@ public partial class MainWindow : Window
         if (cookies.Count == 0) { ShowToast("That doesn't look like a cookie.", error: true); return; }
 
         ShowToast(cookies.Count == 1 ? "Checking cookie…" : $"Checking {cookies.Count} cookies…", busy: true);
-        int added = 0, updated = 0, failed = 0;
+        int added = 0, updated = 0, invalid = 0, unreachable = 0;
+        string? networkError = null;
         var touched = new List<Account>();
 
         foreach (var cookie in cookies)
         {
             RobloxUser? user;
             try { user = await RobloxApi.GetAuthenticatedUserAsync(cookie); }
-            catch { failed++; continue; }
-            if (user is null) { failed++; continue; }
+            catch (Exception ex) { unreachable++; networkError ??= DescribeNetworkError(ex); continue; }
+            if (user is null) { invalid++; continue; }
 
             var acc = _accounts.FirstOrDefault(a => a.UserId == user.Id);
             if (acc is null)
@@ -346,15 +347,44 @@ public partial class MainWindow : Window
         }
 
         SaveAccounts();
-        var parts = new List<string>();
-        if (added > 0) parts.Add($"Added {added}");
-        if (updated > 0) parts.Add($"updated {updated}");
-        if (failed > 0) parts.Add($"{failed} invalid");
-        var msg = parts.Count == 0 ? "Nothing added" : string.Join(", ", parts);
-        ShowToast(char.ToUpper(msg[0]) + msg[1..], error: added + updated == 0);
+        if (added + updated > 0)
+        {
+            var parts = new List<string>();
+            if (added > 0) parts.Add($"Added {added}");
+            if (updated > 0) parts.Add(added > 0 ? $"updated {updated}" : $"Updated {updated}");
+            ShowToast(string.Join(", ", parts));
+        }
+
+        if (unreachable > 0)
+        {
+            Dialog.Show(this, "Couldn't reach Roblox",
+                $"RoLite couldn't connect to roblox.com to check {(unreachable == 1 ? "the cookie" : $"{unreachable} cookies")}, " +
+                "so it hasn't been added. The cookie itself may be fine.\n\n" +
+                $"Reason: {networkError}\n\n" +
+                "If Roblox is blocked on your network, RoLite is blocked too: connect your VPN (the whole-PC kind, not a browser extension), then try again.",
+                danger: true);
+        }
+        else if (invalid > 0)
+        {
+            Dialog.Show(this, invalid == 1 ? "Roblox rejected the cookie" : $"Roblox rejected {invalid} cookies",
+                "The cookie is expired or was signed out. Logging out in the browser you copied it from invalidates it, " +
+                "and Roblox can also end a session that suddenly comes from a different network or location.\n\n" +
+                "Copy a fresh cookie while still signed in (on the same connection/VPN you'll play on), or use \"Sign in with browser\".",
+                danger: true);
+        }
 
         if (touched.Count == 1) { AccountList.SelectedItem = touched[0]; AccountList.ScrollIntoView(touched[0]); }
         await LoadAvatarsAsync(touched);
+    }
+
+    private static string DescribeNetworkError(Exception ex)
+    {
+        if (ex is TaskCanceledException or TimeoutException) return "the connection timed out.";
+        var root = ex;
+        while (root.InnerException is not null) root = root.InnerException;
+        return root is System.Net.Sockets.SocketException se
+            ? $"{se.Message} ({se.SocketErrorCode})."
+            : root.Message;
     }
 
     private async void OnImportLegacy(object sender, RoutedEventArgs e)
