@@ -53,7 +53,14 @@ public partial class LoginWindow : Window
             Web.CoreWebView2.Settings.IsPasswordAutosaveEnabled = false;
             Web.CoreWebView2.Settings.IsGeneralAutofillEnabled = false;
             Web.CoreWebView2.NewWindowRequested += (_, a) => { a.Handled = true; Web.CoreWebView2.Navigate(a.Uri); };
-            Web.NavigationCompleted += (_, _) => Loading.Visibility = Visibility.Collapsed;
+            Web.NavigationCompleted += (_, args) =>
+            {
+                if (args.IsSuccess) { Loading.Visibility = Visibility.Collapsed; return; }
+                Web.Visibility = Visibility.Hidden;
+                Loading.Visibility = Visibility.Visible;
+                LoadingText.Text = "roblox.com didn't load.\n\nIf your network blocks the Roblox website, turn on your VPN " +
+                                   "just for signing in, or close this window and use \"Paste cookie\" instead.";
+            };
             Web.CoreWebView2.Navigate("https://www.roblox.com/login");
             _poll.Start();
         }

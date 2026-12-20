@@ -23,7 +23,8 @@
         <wv2:WebView2 x:Name="Web" Grid.Row="1" DefaultBackgroundColor="#0E1016"/>
 
         <StackPanel x:Name="Loading" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
-            <TextBlock Text="Opening roblox.com…" Foreground="{StaticResource Muted}"/>
+            <TextBlock x:Name="LoadingText" Text="Opening roblox.com…" Foreground="{StaticResource Muted}"
+                       TextAlignment="Center" TextWrapping="Wrap" MaxWidth="340" LineHeight="20"/>
         </StackPanel>
     </Grid>
 </Window>

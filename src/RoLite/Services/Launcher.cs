@@ -82,7 +82,13 @@ public static partial class Launcher
         }
         string? accessCode = null;
         if (t.Kind == TargetKind.PrivateLink)
-            accessCode = await RobloxApi.TryGetPrivateServerAccessCodeAsync(t.PlaceId, t.Code!, account.Cookie, ct);
+        {
+            // Best effort, and www.roblox.com is blocked on some networks: give up quickly and join by link code.
+            using var quick = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            quick.CancelAfter(TimeSpan.FromSeconds(6));
+            try { accessCode = await RobloxApi.TryGetPrivateServerAccessCodeAsync(t.PlaceId, t.Code!, account.Cookie, quick.Token); }
+            catch (Exception) when (!ct.IsCancellationRequested) { accessCode = null; }
+        }
 
         var ticket = await RobloxApi.GetAuthTicketAsync(account.Cookie, ct);
         var launchTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -96,7 +102,9 @@ public static partial class Launcher
             return;
         }
 
-        const string baseUrl = "https://www.roblox.com/Game/PlaceLauncher.ashx";
+        // The Roblox client fetches this URL itself. assetgame is what the original manager uses,
+        // and it stays reachable on networks that block www.roblox.com.
+        const string baseUrl = "https://assetgame.roblox.com/game/PlaceLauncher.ashx";
         var launcherUrl = t.Kind switch
         {
             TargetKind.Place => $"{baseUrl}?request=RequestGame&browserTrackerId={tracker}&placeId={t.PlaceId}&isPlayTogetherGame=false",
