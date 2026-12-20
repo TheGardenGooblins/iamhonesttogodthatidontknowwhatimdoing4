@@ -316,6 +316,10 @@
                     </Grid.RowDefinitions>
 
                     <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
                         <Border Background="{StaticResource Surface2}" CornerRadius="8" Padding="3" HorizontalAlignment="Left">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="ModePlay" Style="{StaticResource Segment}" GroupName="mode" IsChecked="True" Checked="OnModeChanged">
@@ -332,7 +336,7 @@
                                 </RadioButton>
                             </StackPanel>
                         </Border>
-                        <TextBlock x:Name="LaunchHint" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource MutedText}" FontSize="11"/>
+                        <TextBlock x:Name="LaunchHint" Grid.Column="1" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource MutedText}" FontSize="11"/>
                     </Grid>
 
                     <Grid Grid.Row="1">
