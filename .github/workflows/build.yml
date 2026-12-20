@@ -53,6 +53,22 @@ jobs:
           }
           if ($failed) { $failed | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
 
+      - name: Smoke test (open every dialog, menu and window)
+        shell: pwsh
+        run: |
+          $failed = @()
+          foreach ($build in "small", "standalone") {
+            Remove-Item "$env:APPDATA\RoLite" -Recurse -Force -ErrorAction SilentlyContinue
+            $p = Start-Process "out/$build/RoLite.exe" -ArgumentList "--smoke" -PassThru -WorkingDirectory "out/$build"
+            if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; $failed += "$build smoke test hung" }
+            elseif ($p.ExitCode -ne 0) { $failed += "$build smoke test failed (exit $($p.ExitCode))" }
+            $log = "$env:APPDATA\RoLite\crash.log"
+            if (Test-Path $log) { Write-Host "---- crash.log ($build) ----"; Get-Content $log }
+            if (-not (Select-String -Path $log -Pattern "SMOKE OK" -Quiet -ErrorAction SilentlyContinue)) { $failed += "$build did not finish the smoke test" }
+            else { Write-Host "$build smoke test OK" }
+          }
+          if ($failed) { $failed | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

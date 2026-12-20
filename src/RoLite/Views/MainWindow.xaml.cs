@@ -89,6 +89,8 @@ public partial class MainWindow : Window
         OnClock();
         _clock.Start();
 
+        if (App.SmokeTest) { await RunSmokeTestAsync(); return; }
+
         if (_settings.ValidateOnStartup) await ValidateAsync(_accounts.ToList());
         else await LoadAvatarsAsync(_accounts.ToList());
     }
@@ -716,6 +718,43 @@ public partial class MainWindow : Window
     {
         if (Keyboard.FocusedElement is TextBox tb)
             tb.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+    }
+
+    // ───────────────────────── Smoke test (CI) ─────────────────────────
+
+    private async Task RunSmokeTestAsync()
+    {
+        _loaded = false; // never save anything during the smoke test
+        static Task Tick(int ms = 400) => Task.Delay(ms);
+
+        // Cards, details panel, multi-select panel, group sidebar.
+        var a = new Account { UserId = 1, Username = "Roblox", DisplayName = "Roblox", Group = "Smoke", State = AccountState.Valid, LastUsed = DateTime.Now };
+        var b = new Account { UserId = 156, Username = "builderman", DisplayName = "builderman", State = AccountState.Invalid };
+        _accounts.Add(a);
+        _accounts.Add(b);
+        await LoadAvatarsAsync(new[] { a, b });
+        AccountList.SelectedItem = a; await Tick();
+        AccountList.SelectAll(); await Tick();
+        a.IsLaunching = true; await Tick(); a.IsLaunching = false;
+        GroupList.SelectedIndex = _groups.Count - 1; await Tick();
+        GroupList.SelectedIndex = 0;
+        SearchBox.Text = "zzz"; await Tick(); SearchBox.Text = "";
+
+        // Launch dock modes, toast, settings flyout, menus.
+        ModeFollow.IsChecked = true; await Tick(); ModePlay.IsChecked = true;
+        ShowToast("Smoke test"); ShowToast("Smoke error", error: true);
+        SettingsPopup.IsOpen = true; await Tick(); SettingsPopup.IsOpen = false;
+        OnAddClicked(this, new RoutedEventArgs()); await Tick(); AddBtn.ContextMenu!.IsOpen = false;
+        AccountList.ContextMenu.PlacementTarget = AccountList;
+        AccountList.ContextMenu.IsOpen = true; await Tick(); AccountList.ContextMenu.IsOpen = false;
+
+        // Every dialog variant and the sign-in window.
+        foreach (var d in Dialog.Previews(this)) { d.Show(); await Tick(); d.Close(); }
+        var login = new LoginWindow(this);
+        login.Show(); await Tick(4000); login.Close();
+
+        CrashLog.Write(null); // marks a completed run in crash.log
+        Application.Current.Shutdown(0);
     }
 
     // ───────────────────────── Toast ─────────────────────────

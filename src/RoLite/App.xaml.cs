@@ -8,6 +8,9 @@ public partial class App : Application
 {
     private static readonly Mutex SingleInstance = new(false, "RoLite.AccountManager.SingleInstance");
 
+    /// <summary>--smoke: open every window, dialog and menu once, then exit (0 = all good). Used by CI.</summary>
+    public static bool SmokeTest { get; } = Environment.GetCommandLineArgs().Contains("--smoke");
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -45,6 +48,7 @@ public partial class App : Application
     {
         e.Handled = true;
         CrashLog.Write(e.Exception);
+        if (SmokeTest) { Shutdown(1); return; }
 
         // No usable window: never leave an invisible process running.
         if (MainWindow is not { IsLoaded: true, IsVisible: true })
@@ -60,6 +64,7 @@ public partial class App : Application
     private void Fatal(Exception ex)
     {
         var path = CrashLog.Write(ex);
+        if (SmokeTest) { Shutdown(1); return; }
         var inner = ex;
         while (inner.InnerException is not null) inner = inner.InnerException;
 
@@ -74,7 +79,8 @@ internal static class CrashLog
 {
     public static string Write(Exception? ex)
     {
-        var text = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] RoLite {typeof(CrashLog).Assembly.GetName().Version}\n{ex}\n\n";
+        var body = ex?.ToString() ?? "SMOKE OK";
+        var text = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] RoLite {typeof(CrashLog).Assembly.GetName().Version}\n{body}\n\n";
         foreach (var dir in Candidates())
         {
             try

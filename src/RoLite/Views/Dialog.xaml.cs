@@ -53,6 +53,19 @@ public partial class Dialog : Window
         return d.ShowDialog() == true ? d.Input.Text : null;
     }
 
+    /// <summary>Builds every dialog variant without blocking (smoke test).</summary>
+    internal static IEnumerable<Dialog> Previews(Window owner)
+    {
+        var plain = new Dialog(owner, "Smoke", "Plain");
+        var danger = new Dialog(owner, "Smoke", "Danger");
+        danger.SetDanger();
+        danger.OkBtn.Style = (Style)danger.FindResource("DangerBtn");
+        var prompt = new Dialog(owner, "Smoke", "Prompt");
+        prompt.Input.Visibility = Visibility.Visible;
+        prompt.Input.Tag = "placeholder";
+        return new[] { plain, danger, prompt };
+    }
+
     private void OnOk(object sender, RoutedEventArgs e) => DialogResult = true;
     private void OnCancel(object sender, RoutedEventArgs e) => DialogResult = false;
 }
