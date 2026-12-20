@@ -39,7 +39,7 @@ jobs:
           $failed = @()
           foreach ($build in "small", "standalone") {
             Remove-Item "$env:APPDATA\RoLite" -Recurse -Force -ErrorAction SilentlyContinue
-            $p = Start-Process "out/$build/RoLite.exe" -PassThru
+            $p = Start-Process "out/$build/RoLite.exe" -PassThru -WorkingDirectory "out/$build"
             Start-Sleep -Seconds 25
             $p.Refresh()
             Shot $build

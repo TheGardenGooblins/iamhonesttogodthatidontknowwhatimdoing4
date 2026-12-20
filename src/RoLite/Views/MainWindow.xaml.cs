@@ -39,8 +39,12 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         _settings = Storage.LoadSettings();
-        Width = Math.Max(MinWidth, _settings.WindowWidth);
-        Height = Math.Max(MinHeight, _settings.WindowHeight);
+        // Never open larger than the screen (minus a margin), even if a bigger size was saved.
+        var area = SystemParameters.WorkArea;
+        MinWidth = Math.Min(MinWidth, area.Width);
+        MinHeight = Math.Min(MinHeight, area.Height);
+        Width = Math.Clamp(_settings.WindowWidth, MinWidth, Math.Max(MinWidth, area.Width - 40));
+        Height = Math.Clamp(_settings.WindowHeight, MinHeight, Math.Max(MinHeight, area.Height - 40));
         TargetBox.Text = _settings.LastTarget;
         JobBox.Text = _settings.LastJobId;
         ValidateToggle.IsChecked = _settings.ValidateOnStartup;

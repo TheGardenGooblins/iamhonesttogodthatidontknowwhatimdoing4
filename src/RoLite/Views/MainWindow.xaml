@@ -189,12 +189,17 @@
 
             <!-- Top bar -->
             <Grid Margin="20,0" VerticalAlignment="Center">
-                <Grid HorizontalAlignment="Left" Width="320" WindowChrome.IsHitTestVisibleInChrome="True">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="332"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Margin="0,0,12,0" WindowChrome.IsHitTestVisibleInChrome="True">
                     <TextBox x:Name="SearchBox" Tag="Search accounts   (Ctrl+F)" Padding="32,0,10,0" TextChanged="OnSearchChanged"/>
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Foreground="{StaticResource Faint}" FontSize="13"
                                HorizontalAlignment="Left" Margin="12,0,0,0" IsHitTestVisible="False"/>
                 </Grid>
-                <Button x:Name="AddBtn" HorizontalAlignment="Right" Style="{StaticResource PrimaryBtn}"
+                <Button x:Name="AddBtn" Grid.Column="2" Style="{StaticResource PrimaryBtn}"
                         WindowChrome.IsHitTestVisibleInChrome="True" Click="OnAddClicked">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" Margin="0,0,8,0" Foreground="White"/>
