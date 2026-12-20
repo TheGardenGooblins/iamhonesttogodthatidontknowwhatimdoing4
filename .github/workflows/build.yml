@@ -26,6 +26,39 @@ jobs:
       - name: Publish (self-contained, no runtime needed)
         run: dotnet publish src/RoLite/RoLite.csproj -c Release -r win-x64 --self-contained true -o out/standalone
 
+      - name: Smoke test (launch both builds, screenshot)
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("smoke-$name.png")
+          }
+          $failed = @()
+          foreach ($build in "small", "standalone") {
+            Remove-Item "$env:APPDATA\RoLite" -Recurse -Force -ErrorAction SilentlyContinue
+            $p = Start-Process "out/$build/RoLite.exe" -PassThru
+            Start-Sleep -Seconds 25
+            $p.Refresh()
+            Shot $build
+            $log = "$env:APPDATA\RoLite\crash.log"
+            if (Test-Path $log) { Write-Host "---- crash.log ($build) ----"; Get-Content $log }
+            if ($p.HasExited) { $failed += "$build exited early (code $($p.ExitCode))" }
+            elseif ($p.MainWindowTitle -ne "RoLite") { $failed += "$build has no main window (title: '$($p.MainWindowTitle)')" }
+            else { Write-Host "$build OK: window '$($p.MainWindowTitle)' is up" }
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+            Start-Sleep -Seconds 2
+          }
+          if ($failed) { $failed | ForEach-Object { Write-Host "::error::$_" }; exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screenshots
+          path: smoke-*.png
+
       - name: Package
         shell: pwsh
         run: |
