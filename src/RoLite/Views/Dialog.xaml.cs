@@ -7,7 +7,7 @@ public partial class Dialog : Window
     private Dialog(Window? owner, string title, string message)
     {
         InitializeComponent();
-        if (owner is { IsLoaded: true }) Owner = owner;
+        if (owner is { IsLoaded: true, IsVisible: true }) Owner = owner;
         else WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Heading.Text = title;
         Body.Text = message;

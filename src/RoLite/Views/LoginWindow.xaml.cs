@@ -59,12 +59,14 @@ public partial class LoginWindow : Window
         }
         catch (Exception ex)
         {
-            Dialog.Show(this, "Couldn't open the browser", ex.Message, danger: true);
+            if (_closed) return; // closed while the browser was still starting: nothing to report
+            Dialog.Show(Owner, "Couldn't open the browser", ex.Message, danger: true);
             Close();
         }
     }
 
     private bool _checking;
+    private bool _closed;
 
     private async Task CheckCookieAsync()
     {
@@ -87,6 +89,7 @@ public partial class LoginWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        _closed = true;
         _poll.Stop();
         Web.Dispose();
 
