@@ -37,8 +37,12 @@ public static partial class RobloxApi
         if (cookie is not null) r.Headers.Add("Cookie", ".ROBLOSECURITY=" + cookie);
         r.Headers.Referrer = new Uri("https://www.roblox.com/");
         r.Headers.Add("Origin", "https://www.roblox.com");
-        if (jsonBody is not null) r.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
-        else if (method == HttpMethod.Post) r.Content = new ByteArrayContent(Array.Empty<byte>());
+        // Roblox answers 415 to a POST without a JSON content type, even when the body is empty.
+        if (jsonBody is not null || method == HttpMethod.Post)
+        {
+            r.Content = new StringContent(jsonBody ?? "", Encoding.UTF8);
+            r.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+        }
         return r;
     }
 
@@ -74,14 +78,22 @@ public static partial class RobloxApi
     /// <summary>One-time authentication ticket used to sign the Roblox client in.</summary>
     public static async Task<string> GetAuthTicketAsync(string cookie, CancellationToken ct = default)
     {
-        using var resp = await SendAsync(
-            () => Request(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket/", cookie), ct);
+        HttpStatusCode last = 0;
+        // Empty JSON body first (what roblox.com sends); "{}" if Roblox objects to an empty one.
+        foreach (var body in new[] { "", "{}" })
+        {
+            using var resp = await SendAsync(
+                () => Request(HttpMethod.Post, "https://auth.roblox.com/v1/authentication-ticket/", cookie, body), ct);
 
-        if (resp.Headers.TryGetValues("rbx-authentication-ticket", out var ticket))
-            return ticket.First();
-        if (resp.StatusCode == HttpStatusCode.Unauthorized)
-            throw new RobloxAuthException("This account's cookie has expired. Sign in again.");
-        throw new HttpRequestException($"Roblox refused the authentication ticket ({(int)resp.StatusCode}).");
+            if (resp.Headers.TryGetValues("rbx-authentication-ticket", out var ticket))
+                return ticket.First();
+            if (resp.StatusCode == HttpStatusCode.Unauthorized)
+                throw new RobloxAuthException("This account's cookie has expired. Sign in again.");
+
+            last = resp.StatusCode;
+            if (last is not (HttpStatusCode.UnsupportedMediaType or HttpStatusCode.BadRequest)) break;
+        }
+        throw new HttpRequestException($"Roblox refused the authentication ticket ({(int)last}).");
     }
 
     public static async Task<Dictionary<long, string>> GetHeadshotsAsync(IEnumerable<long> userIds, CancellationToken ct = default)
