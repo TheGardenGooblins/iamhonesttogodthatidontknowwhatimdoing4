@@ -14,7 +14,6 @@
     <Product>RoLite Account Manager</Product>
     <Description>Lightweight Roblox account manager (fork of ic3w0lf22/Roblox-Account-Manager)</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <DebugType>embedded</DebugType>
     <!-- Don't copy the WebView2 package's XML docs next to the exe -->
