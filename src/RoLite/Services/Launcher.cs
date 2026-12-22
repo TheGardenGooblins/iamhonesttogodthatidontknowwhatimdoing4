@@ -157,12 +157,34 @@ public static partial class Launcher
         }
     }
 
+    /// <summary>Roblox player helpers that can keep Roblox's "already running" signal alive after a window closes.</summary>
+    private static readonly string[] Leftovers = { "RobloxPlayerBeta", "RobloxCrashHandler", "RobloxPlayerLauncher" };
+
+    /// <summary>Every running Roblox-related program, e.g. "RobloxPlayerBeta.exe ×2". Studio is not included.</summary>
+    public static List<string> RobloxProcesses()
+    {
+        var names = new List<string>();
+        foreach (var p in Process.GetProcesses())
+        {
+            using (p)
+            {
+                var n = p.ProcessName;
+                if ((n.StartsWith("Roblox", StringComparison.OrdinalIgnoreCase) && !n.StartsWith("RobloxStudio", StringComparison.OrdinalIgnoreCase))
+                    || n.Equals("Windows10Universal", StringComparison.OrdinalIgnoreCase)) // Microsoft Store Roblox
+                    names.Add(n + ".exe");
+            }
+        }
+        return names.GroupBy(n => n, StringComparer.OrdinalIgnoreCase)
+                    .Select(g => g.Count() > 1 ? $"{g.Key} ×{g.Count()}" : g.Key)
+                    .ToList();
+    }
+
     public static int CloseAllRoblox()
     {
         var n = 0;
-        foreach (var p in Process.GetProcessesByName("RobloxPlayerBeta"))
+        foreach (var p in Leftovers.SelectMany(Process.GetProcessesByName))
         {
-            try { p.Kill(); n++; } catch { /* already exiting / access denied */ }
+            try { p.Kill(); if (p.ProcessName == "RobloxPlayerBeta") n++; } catch { /* already exiting / access denied */ }
             finally { p.Dispose(); }
         }
         return n;

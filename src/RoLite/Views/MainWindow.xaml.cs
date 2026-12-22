@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private string _groupKey = AllKey;
     private bool _loaded;
     private bool _suppressToggle;
+    private bool _multiPending; // wanted on, but Roblox was running: turn on as soon as it's closed
     private CancellationTokenSource? _launchCts;
     private int _toastId;
     private int _clockTicks;
@@ -83,6 +84,7 @@ public partial class MainWindow : Window
 
         _suppressToggle = true;
         MultiToggle.IsChecked = _settings.MultiRoblox && TryEnableMulti(showError: false);
+        _multiPending = _settings.MultiRoblox && MultiToggle.IsChecked != true;
         _suppressToggle = false;
 
         _loaded = true;
@@ -175,7 +177,18 @@ public partial class MainWindow : Window
         var n = Launcher.RunningRobloxCount();
         RunningText.Text = n switch { 0 => "No clients running", 1 => "1 client running", _ => $"{n} clients running" };
         RunningDot.Fill = (Brush)FindResource(n > 0 ? "Success" : "Faint");
-        CloseAllBtn.IsEnabled = n > 0;
+        var others = n > 0 || _multiPending ? Launcher.RobloxProcesses() : new List<string>();
+        CloseAllBtn.IsEnabled = n > 0 || others.Count > 0;
+
+        if (_multiPending && others.Count == 0 && MultiInstance.Enable() is null)
+        {
+            _multiPending = false;
+            _suppressToggle = true;
+            MultiToggle.IsChecked = true;
+            _suppressToggle = false;
+            UpdateLaunchHint();
+            ShowToast("Roblox closed: Multi-Roblox is now on");
+        }
 
         if (++_clockTicks % 20 == 0) foreach (var a in _accounts) a.Tick();
     }
@@ -604,7 +617,7 @@ public partial class MainWindow : Window
 
     private void UpdateLaunchHint()
     {
-        var parts = new List<string> { MultiInstance.IsEnabled ? "Multi-Roblox on" : "Multi-Roblox off" };
+        var parts = new List<string> { MultiInstance.IsEnabled ? "Multi-Roblox on" : _multiPending ? "Multi-Roblox waiting for Roblox to close" : "Multi-Roblox off" };
         parts.Add($"{_settings.LaunchDelaySeconds}s between launches");
         if (_settings.ClientExe.Length > 0) parts.Add(Path.GetFileName(Path.GetDirectoryName(_settings.ClientExe)) ?? "custom client");
         LaunchHint.Text = string.Join("  ·  ", parts);
@@ -616,7 +629,16 @@ public partial class MainWindow : Window
     {
         var err = MultiInstance.Enable();
         if (err is null) return true;
-        if (showError) Dialog.Show(this, "Couldn't enable Multi-Roblox", err, danger: true);
+        if (!showError) return false;
+
+        var running = Launcher.RobloxProcesses();
+        var msg = running.Count > 0
+            ? "These Roblox programs are still running:\n    " + string.Join("\n    ", running) +
+              "\n\nClose them (or click \"Close all\" in the sidebar). Multi-Roblox will turn on by itself as soon as they're gone."
+            : "Something is still holding Roblox's \"already running\" signal, but no Roblox program is visible. " +
+              "Restarting the PC clears it. Multi-Roblox will turn on by itself once it's free.";
+        msg += "\n\nIf your Roblox already opens several windows on its own, you don't need this: leave it off and choose \"Launch anyway\".";
+        Dialog.Show(this, "Multi-Roblox is waiting for Roblox to close", msg, danger: true);
         return false;
     }
 
@@ -630,22 +652,29 @@ public partial class MainWindow : Window
                 _suppressToggle = true;
                 MultiToggle.IsChecked = false;
                 _suppressToggle = false;
+                _multiPending = true;
             }
+            else _multiPending = false;
         }
-        else MultiInstance.Disable();
+        else
+        {
+            MultiInstance.Disable();
+            _multiPending = false;
+        }
 
-        _settings.MultiRoblox = MultiToggle.IsChecked == true;
+        _settings.MultiRoblox = MultiToggle.IsChecked == true || _multiPending;
         SaveSettings();
         UpdateLaunchHint();
     }
 
     private void OnCloseAll(object sender, RoutedEventArgs e)
     {
-        var n = Launcher.RunningRobloxCount();
-        if (n == 0) return;
-        if (!Dialog.Confirm(this, "Close all Roblox clients?", $"{n} client(s) will be closed immediately.", "Close all", danger: true)) return;
+        var running = Launcher.RobloxProcesses();
+        if (running.Count == 0) return;
+        if (!Dialog.Confirm(this, "Close all Roblox?",
+                "These will be closed immediately:\n    " + string.Join("\n    ", running), "Close all", danger: true)) return;
         var closed = Launcher.CloseAllRoblox();
-        ShowToast($"Closed {closed} client{(closed == 1 ? "" : "s")}");
+        ShowToast(closed > 0 ? $"Closed {closed} client{(closed == 1 ? "" : "s")}" : "Closed leftover Roblox processes");
         OnClock();
     }
 
