@@ -4,7 +4,7 @@ using RoLite.Models;
 
 namespace RoLite.Services;
 
-public enum LaunchMode { Play, Follow, App }
+public enum LaunchMode { Play, Follow, App, Private }
 
 public enum TargetKind { Place, Job, PrivateLink, ShareLink, Follow, App }
 
@@ -31,6 +31,16 @@ public static partial class Launcher
     public static async Task<LaunchTarget> ParseAsync(LaunchMode mode, string target, string jobBox, CancellationToken ct = default)
     {
         if (mode == LaunchMode.App) return new(TargetKind.App);
+        if (mode == LaunchMode.Private)
+        {
+            var link = target.Trim();
+            if (link.Length == 0) throw new FormatException("Paste a private server link.");
+            var parsed = await ParseAsync(LaunchMode.Play, link, "", ct);
+            if (parsed.Kind is not (TargetKind.PrivateLink or TargetKind.ShareLink))
+                throw new FormatException("That isn't a private server link. Use a roblox.com/share?code=…&type=Server link, " +
+                                          "or a game link containing privateServerLinkCode=….");
+            return parsed;
+        }
 
         target = target.Trim();
         jobBox = jobBox.Trim();
@@ -68,6 +78,8 @@ public static partial class Launcher
     }
 
     /// <summary>Gets a ticket for the account and hands a roblox-player: URI to the installed client.</summary>
+    private static DateTime _wwwUnreachableUntil = DateTime.MinValue;
+
     public static async Task LaunchAsync(Account account, LaunchTarget target, CancellationToken ct = default)
     {
         account.EnsureTrackerId();
@@ -81,13 +93,18 @@ public static partial class Launcher
             t = new LaunchTarget(TargetKind.PrivateLink, place, Code: link);
         }
         string? accessCode = null;
-        if (t.Kind == TargetKind.PrivateLink)
+        if (t.Kind == TargetKind.PrivateLink && DateTime.UtcNow >= _wwwUnreachableUntil)
         {
-            // Best effort, and www.roblox.com is blocked on some networks: give up quickly and join by link code.
+            // Best effort, and www.roblox.com is blocked on some networks: give up quickly, join by link code,
+            // and don't make every account in a batch wait for the same timeout.
             using var quick = CancellationTokenSource.CreateLinkedTokenSource(ct);
             quick.CancelAfter(TimeSpan.FromSeconds(6));
             try { accessCode = await RobloxApi.TryGetPrivateServerAccessCodeAsync(t.PlaceId, t.Code!, account.Cookie, quick.Token); }
-            catch (Exception) when (!ct.IsCancellationRequested) { accessCode = null; }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                accessCode = null;
+                _wwwUnreachableUntil = DateTime.UtcNow.AddMinutes(10);
+            }
         }
 
         var ticket = await RobloxApi.GetAuthTicketAsync(account.Cookie, ct);

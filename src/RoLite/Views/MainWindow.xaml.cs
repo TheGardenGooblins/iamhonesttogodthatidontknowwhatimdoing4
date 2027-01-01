@@ -515,11 +515,14 @@ public partial class MainWindow : Window
         if (!IsInitialized || JobColumn is null) return;
         var follow = ModeFollow.IsChecked == true;
         var app = ModeApp.IsChecked == true;
+        var priv = ModePrivate.IsChecked == true;
         TargetBox.Visibility = app ? Visibility.Collapsed : Visibility.Visible;
         AppModeNote.Visibility = app ? Visibility.Visible : Visibility.Collapsed;
-        JobBox.Visibility = follow || app ? Visibility.Collapsed : Visibility.Visible;
-        JobColumn.Width = follow ? new GridLength(0) : new GridLength(0.75, GridUnitType.Star);
-        TargetBox.Tag = follow ? "Username, user ID or profile link to follow" : "Place ID, game link or private server link";
+        JobBox.Visibility = follow || app || priv ? Visibility.Collapsed : Visibility.Visible;
+        JobColumn.Width = follow || priv ? new GridLength(0) : new GridLength(0.75, GridUnitType.Star);
+        TargetBox.Tag = follow ? "Username, user ID or profile link to follow"
+                      : priv ? "Private server link (roblox.com/share?code=… or …privateServerLinkCode=…)"
+                      : "Place ID, game link or private server link";
     }
 
     private void OnLaunchBoxKeyDown(object sender, KeyEventArgs e)
@@ -549,6 +552,7 @@ public partial class MainWindow : Window
         try
         {
             var mode = ModeApp.IsChecked == true ? LaunchMode.App
+                     : ModePrivate.IsChecked == true ? LaunchMode.Private
                      : ModeFollow.IsChecked == true ? LaunchMode.Follow : LaunchMode.Play;
             target = await Launcher.ParseAsync(mode,
                                                TargetBox.Text, JobBox.Text);
@@ -878,7 +882,8 @@ public partial class MainWindow : Window
         SearchBox.Text = "zzz"; await Tick(); SearchBox.Text = "";
 
         // Launch dock modes, toast, settings flyout, menus.
-        ModeFollow.IsChecked = true; await Tick(); ModeApp.IsChecked = true; await Tick(); ModePlay.IsChecked = true;
+        ModeFollow.IsChecked = true; await Tick(); ModeApp.IsChecked = true; await Tick();
+        ModePrivate.IsChecked = true; await Tick(); ModePlay.IsChecked = true;
         ShowToast("Smoke test"); ShowToast("Smoke error", error: true);
         SettingsPopup.IsOpen = true; await Tick();
         OnPickClient(ClientBtn, new RoutedEventArgs()); await Tick(); _clientMenu!.IsOpen = false;

@@ -334,23 +334,32 @@
                         </Grid.ColumnDefinitions>
                         <Border Background="{StaticResource Surface2}" CornerRadius="8" Padding="3" HorizontalAlignment="Left">
                             <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="ModePlay" Style="{StaticResource Segment}" GroupName="mode" IsChecked="True" Checked="OnModeChanged">
+                                <RadioButton x:Name="ModePlay" Style="{StaticResource Segment}" GroupName="mode" IsChecked="True" Checked="OnModeChanged"
+                                             ToolTip="Join a game by place ID or link, optionally a specific server (Job ID)">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="11" Margin="0,0,6,0"/>
-                                        <TextBlock Text="Join game"/>
+                                        <TextBlock Text="Game"/>
                                     </StackPanel>
                                 </RadioButton>
-                                <RadioButton x:Name="ModeFollow" Style="{StaticResource Segment}" GroupName="mode" Checked="OnModeChanged">
+                                <RadioButton x:Name="ModeFollow" Style="{StaticResource Segment}" GroupName="mode" Checked="OnModeChanged"
+                                             ToolTip="Join whatever game a user is in">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Style="{StaticResource Icon}" Text="&#xE8FA;" FontSize="11" Margin="0,0,6,0"/>
-                                        <TextBlock Text="Follow user"/>
+                                        <TextBlock Text="Follow"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="ModePrivate" Style="{StaticResource Segment}" GroupName="mode" Checked="OnModeChanged"
+                                             ToolTip="Join a private server from its link">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE72E;" FontSize="11" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Private"/>
                                     </StackPanel>
                                 </RadioButton>
                                 <RadioButton x:Name="ModeApp" Style="{StaticResource Segment}" GroupName="mode" Checked="OnModeChanged"
                                              ToolTip="Open Roblox's home screen, signed in as each selected account">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Style="{StaticResource Icon}" Text="&#xE80F;" FontSize="11" Margin="0,0,6,0"/>
-                                        <TextBlock Text="Roblox app"/>
+                                        <TextBlock Text="App"/>
                                     </StackPanel>
                                 </RadioButton>
                             </StackPanel>
