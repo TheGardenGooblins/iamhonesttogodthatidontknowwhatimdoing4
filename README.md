@@ -8,7 +8,8 @@ Rewritten from scratch in WPF / .NET 8: one ~1.4 MB `RoLite.exe`, no bundled Chr
 | | |
 |---|---|
 | **Accounts** | Add by signing in through an embedded Edge window (WebView2, throw-away profile) or by pasting `.ROBLOSECURITY` cookies (several at once). Avatars, alias, group, notes, cookie-expiry status. |
-| **Launch** | Join a game by place ID or any game link, a specific server (Job ID or `gameInstanceId` link), a private server (`privateServerLinkCode=` or `roblox.com/share?code=…&type=Server` links), or follow a user. Multi-select to launch several accounts with a configurable delay; the button turns into **Stop** mid-batch. |
+| **Launch** | Join a game by place ID or any game link, a specific server (Job ID or `gameInstanceId` link), a private server (`privateServerLinkCode=` or `roblox.com/share?code=…&type=Server` links), or follow a user. Each tab remembers its own text. Multi-select to launch several accounts with a configurable delay; the button turns into **Stop** mid-batch. |
+| **Saved games** | The star next to the launch box keeps a named list of games and private servers; click one to fill it in. Stored in `settings.json` in the data folder, not encrypted. |
 | **Multi-Roblox** | One toggle. Holds Roblox's singleton handles so several clients can run. Turn it on *before* opening Roblox. |
 | **Organise** | Groups sidebar with counts, search (Ctrl+F), bulk group moves, move-to-top, live “clients running” count with *Close all*. |
 | **Import** | Reads `AccountData.json` from the original manager (default encryption or plain; password-protected files must be un-passworded there first). |

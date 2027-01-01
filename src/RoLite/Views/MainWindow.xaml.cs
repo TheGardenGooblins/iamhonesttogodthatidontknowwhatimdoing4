@@ -22,6 +22,7 @@ public partial class MainWindow : Window
 
     private readonly ObservableCollection<Account> _accounts = new();
     private readonly ObservableCollection<GroupItem> _groups = new();
+    private readonly ObservableCollection<SavedGame> _savedGames = new();
     private readonly ICollectionView _view;
     private readonly Settings _settings;
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
@@ -49,7 +50,15 @@ public partial class MainWindow : Window
         MinHeight = Math.Min(MinHeight, area.Height);
         Width = Math.Clamp(_settings.WindowWidth, MinWidth, Math.Max(MinWidth, area.Width - 40));
         Height = Math.Clamp(_settings.WindowHeight, MinHeight, Math.Max(MinHeight, area.Height - 40));
+        if (_settings.LastFollow is null) MigrateSharedBox(_settings);
         TargetBox.Text = _settings.LastTarget;
+        FollowBox.Text = _settings.LastFollow;
+        PrivateBox.Text = _settings.LastPrivate;
+        foreach (var g in _settings.SavedGames) _savedGames.Add(g);
+        SavedList.ItemsSource = _savedGames;
+        void ShowEmpty() => SavedEmpty.Visibility = _savedGames.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _savedGames.CollectionChanged += (_, _) => ShowEmpty();
+        ShowEmpty();
         JobBox.Text = _settings.LastJobId;
         ValidateToggle.IsChecked = _settings.ValidateOnStartup;
         DelayBox.Text = _settings.LaunchDelaySeconds.ToString();
@@ -74,6 +83,17 @@ public partial class MainWindow : Window
         PreviewKeyDown += OnPreviewKeyDown;
         Loaded += OnLoaded;
         Closing += OnClosing;
+    }
+
+    /// <summary>Until v1.0.8 every tab shared one box: move its text to the tab it belongs to.</summary>
+    private static void MigrateSharedBox(Settings s)
+    {
+        var old = s.LastTarget;
+        s.LastFollow = "";
+        if (old.Contains("privateServerLinkCode=", StringComparison.OrdinalIgnoreCase) || old.Contains("/share?", StringComparison.OrdinalIgnoreCase))
+            (s.LastPrivate, s.LastTarget) = (old, "");
+        else if (old.Contains("/users/", StringComparison.OrdinalIgnoreCase) || (!old.Contains('/') && !old.Contains('=') && !long.TryParse(old, out _)))
+            (s.LastFollow, s.LastTarget) = (old, "");
     }
 
     // ───────────────────────── Startup / shutdown ─────────────────────────
@@ -144,6 +164,9 @@ public partial class MainWindow : Window
     {
         _settings.LastTarget = TargetBox.Text.Trim();
         _settings.LastJobId = JobBox.Text.Trim();
+        _settings.LastFollow = FollowBox.Text.Trim();
+        _settings.LastPrivate = PrivateBox.Text.Trim();
+        _settings.SavedGames = _savedGames.ToList();
         _settings.ValidateOnStartup = ValidateToggle.IsChecked == true;
         _settings.MultiRoblox = MultiToggle.IsChecked == true;
         if (int.TryParse(DelayBox.Text, out var d)) _settings.LaunchDelaySeconds = Math.Clamp(d, 0, 120);
@@ -513,16 +536,115 @@ public partial class MainWindow : Window
     private void OnModeChanged(object sender, RoutedEventArgs e)
     {
         if (!IsInitialized || JobColumn is null) return;
-        var follow = ModeFollow.IsChecked == true;
-        var app = ModeApp.IsChecked == true;
-        var priv = ModePrivate.IsChecked == true;
-        TargetBox.Visibility = app ? Visibility.Collapsed : Visibility.Visible;
-        AppModeNote.Visibility = app ? Visibility.Visible : Visibility.Collapsed;
-        JobBox.Visibility = follow || app || priv ? Visibility.Collapsed : Visibility.Visible;
-        JobColumn.Width = follow || priv ? new GridLength(0) : new GridLength(0.75, GridUnitType.Star);
-        TargetBox.Tag = follow ? "Username, user ID or profile link to follow"
-                      : priv ? "Private server link (roblox.com/share?code=… or …privateServerLinkCode=…)"
-                      : "Place ID, game link or private server link";
+        var mode = CurrentMode;
+        static Visibility Vis(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
+        TargetBox.Visibility = JobBox.Visibility = Vis(mode == LaunchMode.Play);
+        FollowBox.Visibility = Vis(mode == LaunchMode.Follow);
+        PrivateBox.Visibility = Vis(mode == LaunchMode.Private);
+        AppModeNote.Visibility = Vis(mode == LaunchMode.App);
+        SavedBtn.Visibility = Vis(mode is LaunchMode.Play or LaunchMode.Private);
+        JobColumn.Width = mode == LaunchMode.Play ? new GridLength(0.75, GridUnitType.Star) : new GridLength(0);
+    }
+
+    private LaunchMode CurrentMode => ModeApp.IsChecked == true ? LaunchMode.App
+                                    : ModePrivate.IsChecked == true ? LaunchMode.Private
+                                    : ModeFollow.IsChecked == true ? LaunchMode.Follow : LaunchMode.Play;
+
+    private TextBox CurrentBox => CurrentMode switch
+    {
+        LaunchMode.Follow => FollowBox,
+        LaunchMode.Private => PrivateBox,
+        _ => TargetBox,
+    };
+
+    // ───────────────────────── Saved games ─────────────────────────
+
+    private bool _savedWasOpen;
+
+    // The popup closes itself on any outside click, so note whether this click is the one closing it.
+    private void OnSavedMouseDown(object sender, MouseButtonEventArgs e) => _savedWasOpen = SavedPopup.IsOpen;
+
+    private void OnOpenSaved(object sender, RoutedEventArgs e)
+    {
+        SavedPopup.IsOpen = !_savedWasOpen;
+        _savedWasOpen = false;
+    }
+
+    private void OnUseSaved(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not SavedGame g) return;
+        SavedPopup.IsOpen = false;
+        if (g.IsPrivate)
+        {
+            ModePrivate.IsChecked = true;
+            PrivateBox.Text = g.Target;
+        }
+        else
+        {
+            ModePlay.IsChecked = true;
+            TargetBox.Text = g.Target;
+            JobBox.Text = ""; // a server ID left over from another game would make the join fail
+        }
+        ShowToast($"{g.Name} is ready to launch");
+    }
+
+    private async void OnSaveCurrent(object sender, RoutedEventArgs e)
+    {
+        SavedPopup.IsOpen = false;
+        var text = CurrentBox.Text.Trim();
+        LaunchTarget t;
+        try { t = await Launcher.ParseAsync(CurrentMode, text, ""); }
+        catch (FormatException ex) { ShowToast(ex.Message, error: true); CurrentBox.Focus(); return; }
+
+        var isPrivate = t.Kind is TargetKind.PrivateLink or TargetKind.ShareLink;
+        var target = isPrivate ? text : t.PlaceId.ToString();
+        if (_savedGames.FirstOrDefault(g => g.Target == target) is { } existing)
+        {
+            ShowToast($"Already saved as {existing.Name}");
+            return;
+        }
+
+        // Suggest the game's real name. Share links don't say which game they're for.
+        string? name = null;
+        if (t.PlaceId > 0)
+        {
+            SavedBtn.IsEnabled = false;
+            try
+            {
+                using var quick = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+                name = await RobloxApi.GetGameNameAsync(t.PlaceId, quick.Token);
+            }
+            catch (Exception) { /* offline or blocked: the user can type a name */ }
+            finally { SavedBtn.IsEnabled = true; }
+        }
+        var suggestion = (name ?? (t.PlaceId > 0 ? $"Place {t.PlaceId}" : "")) + (isPrivate && t.PlaceId > 0 ? " (private)" : "");
+
+        var chosen = Dialog.PromptLine(this, isPrivate ? "Save private server" : "Save game", "", "Name", suggestion);
+        if (chosen is null) return;
+        if (chosen.Length == 0) chosen = suggestion.Length > 0 ? suggestion : "Private server";
+        _savedGames.Add(new SavedGame(chosen, target, isPrivate));
+        SaveSettings();
+        ShowToast($"Saved {chosen}");
+    }
+
+    private void OnRenameSaved(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not SavedGame g) return;
+        SavedPopup.IsOpen = false;
+        var name = Dialog.PromptLine(this, "Rename", "", "Name", g.Name, "Rename");
+        var i = _savedGames.IndexOf(g);
+        if (string.IsNullOrEmpty(name) || i < 0) return;
+        _savedGames[i] = g with { Name = name };
+        SaveSettings();
+    }
+
+    private void OnRemoveSaved(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not SavedGame g) return;
+        SavedPopup.IsOpen = false;
+        if (!Dialog.Confirm(this, $"Remove {g.Name}?", "It's only removed from your saved games.", "Remove", danger: true)) return;
+        _savedGames.Remove(g);
+        SaveSettings();
     }
 
     private void OnLaunchBoxKeyDown(object sender, KeyEventArgs e)
@@ -551,13 +673,9 @@ public partial class MainWindow : Window
         LaunchTarget target;
         try
         {
-            var mode = ModeApp.IsChecked == true ? LaunchMode.App
-                     : ModePrivate.IsChecked == true ? LaunchMode.Private
-                     : ModeFollow.IsChecked == true ? LaunchMode.Follow : LaunchMode.Play;
-            target = await Launcher.ParseAsync(mode,
-                                               TargetBox.Text, JobBox.Text);
+            target = await Launcher.ParseAsync(CurrentMode, CurrentBox.Text, JobBox.Text);
         }
-        catch (FormatException ex) { ShowToast(ex.Message, error: true); TargetBox.Focus(); return; }
+        catch (FormatException ex) { ShowToast(ex.Message, error: true); CurrentBox.Focus(); return; }
         catch (Exception ex) { ShowToast("Couldn't look that up: " + ex.Message, error: true); return; }
 
         if (accounts.Count > 1 && !MultiInstance.IsEnabled &&
@@ -615,7 +733,7 @@ public partial class MainWindow : Window
     {
         LaunchGlyph.Text = on && count > 1 ? "\uE71A" : "\uE768";
         LaunchBtn.IsEnabled = !on || count > 1;
-        TargetBox.IsEnabled = JobBox.IsEnabled = !on;
+        TargetBox.IsEnabled = JobBox.IsEnabled = FollowBox.IsEnabled = PrivateBox.IsEnabled = !on;
         if (!on) UpdateSelectionUi();
     }
 
@@ -863,6 +981,24 @@ public partial class MainWindow : Window
 
     // ───────────────────────── Smoke test (CI) ─────────────────────────
 
+    private static void Expect(bool ok, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+    {
+        if (!ok) throw new InvalidOperationException($"Smoke check failed at line {line}");
+    }
+
+    /// <summary>Saves a picture of an element when ROLITE_SHOTS names a folder (CI only).</summary>
+    private static void SmokeShot(FrameworkElement el, string name)
+    {
+        if (Environment.GetEnvironmentVariable("ROLITE_SHOTS") is not { Length: > 0 } dir) return;
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(
+            (int)el.ActualWidth + 20, (int)el.ActualHeight + 20, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(el);
+        var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+        using var f = File.Create(Path.Combine(dir, $"smoke-{name}.png"));
+        png.Save(f);
+    }
+
     private async Task RunSmokeTestAsync()
     {
         _loaded = false; // never save anything during the smoke test
@@ -884,6 +1020,25 @@ public partial class MainWindow : Window
         // Launch dock modes, toast, settings flyout, menus.
         ModeFollow.IsChecked = true; await Tick(); ModeApp.IsChecked = true; await Tick();
         ModePrivate.IsChecked = true; await Tick(); ModePlay.IsChecked = true;
+
+        // Separate boxes, and saved games: list, pick, rename.
+        TargetBox.Text = "1"; FollowBox.Text = "2"; PrivateBox.Text = "3"; JobBox.Text = "4";
+        ModeFollow.IsChecked = true; Expect(CurrentBox == FollowBox && CurrentBox.Text == "2" && SavedBtn.Visibility != Visibility.Visible);
+        ModePrivate.IsChecked = true; Expect(CurrentBox == PrivateBox && CurrentBox.Text == "3");
+        ModePlay.IsChecked = true; Expect(CurrentBox == TargetBox && CurrentBox.Text == "1" && JobBox.IsVisible);
+        SavedPopup.IsOpen = true; await Tick(); SavedPopup.IsOpen = false;
+        var game = new SavedGame("Smoke game with a rather long name that has to be trimmed", "1818", false);
+        var priv = new SavedGame("Smoke private server", "https://www.roblox.com/share?code=abc&type=Server", true);
+        _savedGames.Add(game); _savedGames.Add(priv);
+        Expect(SavedEmpty.Visibility == Visibility.Collapsed);
+        SavedPopup.IsOpen = true; await Tick(); SmokeShot(SavedCard, "saved-games"); SavedPopup.IsOpen = false;
+        OnUseSaved(new Button { DataContext = priv }, new RoutedEventArgs());
+        Expect(CurrentMode == LaunchMode.Private && PrivateBox.Text == priv.Target && TargetBox.Text == "1");
+        await Tick(); SmokeShot((FrameworkElement)Content, "private-tab");
+        OnUseSaved(new Button { DataContext = game }, new RoutedEventArgs());
+        Expect(CurrentMode == LaunchMode.Play && TargetBox.Text == "1818" && JobBox.Text == "");
+        await Tick(); SmokeShot((FrameworkElement)Content, "game-tab");
+        _savedGames.Clear(); TargetBox.Text = FollowBox.Text = PrivateBox.Text = "";
         ShowToast("Smoke test"); ShowToast("Smoke error", error: true);
         SettingsPopup.IsOpen = true; await Tick();
         OnPickClient(ClientBtn, new RoutedEventArgs()); await Tick(); _clientMenu!.IsOpen = false;

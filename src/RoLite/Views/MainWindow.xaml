@@ -372,15 +372,64 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition x:Name="JobColumn" Width="0.75*"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="TargetBox" Tag="Place ID, game link or private server link" KeyDown="OnLaunchBoxKeyDown"/>
+                        <!-- One box per tab, so each keeps its own text -->
+                        <TextBox x:Name="TargetBox" Tag="Place ID or game link" KeyDown="OnLaunchBoxKeyDown"/>
+                        <TextBox x:Name="FollowBox" Tag="Username, user ID or profile link to follow" KeyDown="OnLaunchBoxKeyDown" Visibility="Collapsed"/>
+                        <TextBox x:Name="PrivateBox" Tag="Private server link (roblox.com/share?code=… or …privateServerLinkCode=…)" KeyDown="OnLaunchBoxKeyDown" Visibility="Collapsed"/>
                         <Border x:Name="AppModeNote" Grid.ColumnSpan="2" Visibility="Collapsed" Background="{StaticResource Surface2}"
                                 CornerRadius="{StaticResource Radius}" Padding="12,0" MinHeight="34">
                             <TextBlock VerticalAlignment="Center" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis"
                                        Text="Opens the Roblox home screen, one window per selected account"/>
                         </Border>
                         <TextBox x:Name="JobBox" Grid.Column="1" Margin="8,0,0,0" Tag="Job ID (optional)" KeyDown="OnLaunchBoxKeyDown"/>
-                        <Button x:Name="LaunchBtn" Grid.Column="2" Margin="8,0,0,0" Style="{StaticResource PrimaryBtn}" MinWidth="130"
+                        <Button x:Name="SavedBtn" Grid.Column="2" Style="{StaticResource IconBtn}" Background="{StaticResource Surface2}" Margin="8,0,0,0"
+                                Content="&#xE734;" ToolTip="Saved games" PreviewMouseLeftButtonDown="OnSavedMouseDown" Click="OnOpenSaved"/>
+                        <Popup x:Name="SavedPopup" PlacementTarget="{Binding ElementName=SavedBtn}" Placement="Top"
+                               StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="-6" HorizontalOffset="-290">
+                            <Border x:Name="SavedCard" Style="{StaticResource Card}" Background="{StaticResource Surface2}" Width="330" Margin="10" Padding="8">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.5" Color="Black"/>
+                                </Border.Effect>
+                                <StackPanel>
+                                    <Grid Margin="10,4,2,8">
+                                        <TextBlock Text="Saved games" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
+                                        <Button x:Name="SaveCurrentBtn" HorizontalAlignment="Right" Content="Save current" Height="28" Padding="10,0" FontSize="12"
+                                                ToolTip="Save the game or private server typed in the box" Click="OnSaveCurrent"/>
+                                    </Grid>
+                                    <TextBlock x:Name="SavedEmpty" Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="10,4,10,10"
+                                               Text="Nothing saved yet. Type a place ID, game link or private server link in the box, then click Save current."/>
+                                    <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="SavedList">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Button Style="{StaticResource RowBtn}" Click="OnUseSaved">
+                                                            <DockPanel>
+                                                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Foreground="{StaticResource Accent}" Margin="0,0,10,0"/>
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis"/>
+                                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                        </Button>
+                                                        <Button Grid.Column="1" Style="{StaticResource IconBtn}" Width="30" FontSize="12" Content="&#xE70F;" ToolTip="Rename" Click="OnRenameSaved"/>
+                                                        <Button Grid.Column="2" Style="{StaticResource IconBtn}" Width="30" FontSize="12" Content="&#xE74D;" ToolTip="Remove" Click="OnRemoveSaved"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                        <Button x:Name="LaunchBtn" Grid.Column="3" Margin="8,0,0,0" Style="{StaticResource PrimaryBtn}" MinWidth="130"
                                 Click="OnLaunchClicked" IsEnabled="False">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="LaunchGlyph" Style="{StaticResource Icon}" Text="&#xE768;" FontSize="12" Margin="0,0,8,0" Foreground="White"/>

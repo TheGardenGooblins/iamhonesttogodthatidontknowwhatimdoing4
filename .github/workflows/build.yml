@@ -56,6 +56,7 @@ jobs:
       - name: Smoke test (open every dialog, menu and window)
         shell: pwsh
         run: |
+          $env:ROLITE_SHOTS = "$PWD"
           $failed = @()
           foreach ($build in "small", "standalone") {
             Remove-Item "$env:APPDATA\RoLite" -Recurse -Force -ErrorAction SilentlyContinue

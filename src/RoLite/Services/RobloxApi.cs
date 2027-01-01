@@ -128,6 +128,24 @@ public static partial class RobloxApi
         return data.GetArrayLength() > 0 ? data[0].GetProperty("id").GetInt64() : null;
     }
 
+    /// <summary>The game's public name, or null if the place doesn't exist.</summary>
+    public static async Task<string?> GetGameNameAsync(long placeId, CancellationToken ct = default)
+    {
+        async Task<JsonDocument> Get(string url)
+        {
+            using var resp = await Http.SendAsync(Request(HttpMethod.Get, url, null), ct);
+            resp.EnsureSuccessStatusCode();
+            return JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+        }
+
+        using var place = await Get($"https://apis.roblox.com/universes/v1/places/{placeId}/universe");
+        if (!place.RootElement.TryGetProperty("universeId", out var u) || u.ValueKind != JsonValueKind.Number) return null;
+
+        using var games = await Get($"https://games.roblox.com/v1/games?universeIds={u.GetInt64()}");
+        var data = games.RootElement.GetProperty("data");
+        return data.GetArrayLength() > 0 ? data[0].GetProperty("name").GetString() : null;
+    }
+
     /// <summary>Resolves a roblox.com/share?code=…&amp;type=Server link to (placeId, linkCode).</summary>
     public static async Task<(long PlaceId, string LinkCode)> ResolveServerShareLinkAsync(string code, string cookie, CancellationToken ct = default)
     {

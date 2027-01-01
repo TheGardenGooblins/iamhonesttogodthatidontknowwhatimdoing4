@@ -53,6 +53,32 @@ public partial class Dialog : Window
         return d.ShowDialog() == true ? d.Input.Text : null;
     }
 
+    /// <summary>One-line prompt (Enter confirms), prefilled with <paramref name="initial"/>.</summary>
+    public static string? PromptLine(Window? owner, string title, string message, string placeholder, string initial, string okText = "Save")
+    {
+        var d = new Dialog(owner, title, message);
+        d.SetLineInput(placeholder, initial);
+        d.OkBtn.Content = okText;
+        return d.ShowDialog() == true ? d.Input.Text.Trim() : null;
+    }
+
+    private void SetLineInput(string placeholder, string initial)
+    {
+        IconGlyph.Text = "\uE734";
+        Input.AcceptsReturn = false;
+        Input.TextWrapping = TextWrapping.NoWrap;
+        Input.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled;
+        Input.VerticalContentAlignment = VerticalAlignment.Center;
+        Input.Height = 36;
+        Input.Padding = new Thickness(10, 0, 10, 0);
+        Input.FontFamily = FontFamily;
+        Input.FontSize = 13;
+        Input.Visibility = Visibility.Visible;
+        Input.Tag = placeholder;
+        Input.Text = initial;
+        Loaded += (_, _) => { Input.Focus(); Input.SelectAll(); };
+    }
+
     /// <summary>Builds every dialog variant without blocking (smoke test).</summary>
     internal static IEnumerable<Dialog> Previews(Window owner)
     {
@@ -63,7 +89,9 @@ public partial class Dialog : Window
         var prompt = new Dialog(owner, "Smoke", "Prompt");
         prompt.Input.Visibility = Visibility.Visible;
         prompt.Input.Tag = "placeholder";
-        return new[] { plain, danger, prompt };
+        var line = new Dialog(owner, "Smoke", "Line");
+        line.SetLineInput("placeholder", "text");
+        return new[] { plain, danger, prompt, line };
     }
 
     private void OnOk(object sender, RoutedEventArgs e) => DialogResult = true;
