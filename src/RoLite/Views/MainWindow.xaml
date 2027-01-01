@@ -384,7 +384,7 @@
                             <TextBlock VerticalAlignment="Center" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis"
                                        Text="Opens the Roblox home screen, one window per selected account"/>
                         </Border>
-                        <TextBox x:Name="JobBox" Grid.Column="1" Margin="8,0,0,0" Tag="Job ID (optional)" KeyDown="OnLaunchBoxKeyDown"/>
+                        <TextBox x:Name="JobBox" Grid.Column="1" Margin="8,0,0,0" Tag="Job ID" ToolTip="Optional: the ID of one specific server to join" KeyDown="OnLaunchBoxKeyDown"/>
                         <Button x:Name="SavedBtn" Grid.Column="2" Style="{StaticResource IconBtn}" Background="{StaticResource Surface2}" BorderThickness="1" Margin="8,0,0,0"
                                 Content="&#xE734;" ToolTip="Saved games" PreviewMouseLeftButtonDown="OnSavedMouseDown" Click="OnOpenSaved"/>
                         <Popup x:Name="SavedPopup" PlacementTarget="{Binding ElementName=SavedBtn}" Placement="Top"
