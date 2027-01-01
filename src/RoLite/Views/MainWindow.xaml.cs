@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Services.SquareCorners.Apply(this);
         var v = typeof(MainWindow).Assembly.GetName().Version!;
         VersionText.Text = $"Account Manager · v{v.Major}.{v.Minor}.{v.Build}";
 
@@ -739,7 +740,9 @@ public partial class MainWindow : Window
 
     private void UpdateLaunchHint()
     {
-        var parts = new List<string> { MultiInstance.IsEnabled ? "Multi-Roblox on" : _multiPending ? "Multi-Roblox waiting for Roblox to close" : "Multi-Roblox off" };
+        // The sidebar switch already shows on/off; only the in-between state needs words here.
+        var parts = new List<string>();
+        if (_multiPending && !MultiInstance.IsEnabled) parts.Add("Multi-Roblox waiting for Roblox to close");
         parts.Add($"{_settings.LaunchDelaySeconds}s between launches");
         if (_settings.ClientExe.Length > 0) parts.Add(Path.GetFileName(Path.GetDirectoryName(_settings.ClientExe)) ?? "custom client");
         LaunchHint.Text = string.Join("  ·  ", parts);
@@ -1010,8 +1013,8 @@ public partial class MainWindow : Window
         _accounts.Add(a);
         _accounts.Add(b);
         await LoadAvatarsAsync(new[] { a, b });
-        AccountList.SelectedItem = a; await Tick();
-        AccountList.SelectAll(); await Tick();
+        AccountList.SelectedItem = a; await Tick(); SmokeShot((FrameworkElement)Content, "one-selected");
+        AccountList.SelectAll(); await Tick(); SmokeShot((FrameworkElement)Content, "all-selected");
         a.IsLaunching = true; await Tick(); a.IsLaunching = false;
         GroupList.SelectedIndex = _groups.Count - 1; await Tick();
         GroupList.SelectedIndex = 0;
@@ -1040,7 +1043,7 @@ public partial class MainWindow : Window
         await Tick(); SmokeShot((FrameworkElement)Content, "game-tab");
         _savedGames.Clear(); TargetBox.Text = FollowBox.Text = PrivateBox.Text = "";
         ShowToast("Smoke test"); ShowToast("Smoke error", error: true);
-        SettingsPopup.IsOpen = true; await Tick();
+        SettingsPopup.IsOpen = true; await Tick(); SmokeShot((FrameworkElement)SettingsPopup.Child, "settings");
         OnPickClient(ClientBtn, new RoutedEventArgs()); await Tick(); _clientMenu!.IsOpen = false;
         SettingsPopup.IsOpen = false;
         OnAddClicked(this, new RoutedEventArgs()); await Tick(); AddBtn.ContextMenu!.IsOpen = false;
@@ -1048,7 +1051,8 @@ public partial class MainWindow : Window
         AccountList.ContextMenu.IsOpen = true; await Tick(); AccountList.ContextMenu.IsOpen = false;
 
         // Every dialog variant and the sign-in window.
-        foreach (var d in Dialog.Previews(this)) { d.Show(); await Tick(); d.Close(); }
+        var shot = 0;
+        foreach (var d in Dialog.Previews(this)) { d.Show(); await Tick(); SmokeShot((FrameworkElement)d.Content, $"dialog-{++shot}"); d.Close(); }
         var login = new LoginWindow(this);
         login.Show(); await Tick(4000); login.Close();
 

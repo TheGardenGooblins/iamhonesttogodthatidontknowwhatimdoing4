@@ -9,21 +9,21 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVis"/>
 
-        <!-- Round avatar with initial fallback and status dot -->
+        <!-- Square avatar with initial fallback and status marker -->
         <DataTemplate x:Key="Avatar" DataType="{x:Type m:Account}">
             <Grid Width="40" Height="40">
-                <Ellipse Fill="{StaticResource Surface3}"/>
+                <Rectangle Fill="{StaticResource Surface3}"/>
                 <TextBlock Text="{Binding Initial}" FontWeight="SemiBold" FontSize="15" Foreground="{StaticResource Muted}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                <Ellipse>
-                    <Ellipse.Fill>
+                <Rectangle>
+                    <Rectangle.Fill>
                         <ImageBrush ImageSource="{Binding AvatarUrl, TargetNullValue={x:Null}}" Stretch="UniformToFill"/>
-                    </Ellipse.Fill>
-                </Ellipse>
-                <Ellipse Width="12" Height="12" StrokeThickness="2.5" Stroke="{StaticResource Surface}"
-                         HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-1,-1">
-                    <Ellipse.Style>
-                        <Style TargetType="Ellipse">
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Rectangle Width="12" Height="12" StrokeThickness="2" Stroke="{StaticResource Bg}"
+                         HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-3,-3">
+                    <Rectangle.Style>
+                        <Style TargetType="Rectangle">
                             <Setter Property="Fill" Value="{StaticResource Faint}"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding State}" Value="{x:Static m:AccountState.Valid}">
@@ -37,29 +37,28 @@
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </Ellipse.Style>
-                </Ellipse>
+                    </Rectangle.Style>
+                </Rectangle>
             </Grid>
         </DataTemplate>
 
         <Style x:Key="Chip" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource Surface3}"/>
-            <Setter Property="CornerRadius" Value="5"/>
             <Setter Property="Padding" Value="7,1,7,2"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </Window.Resources>
 
-    <Grid>
+    <Grid Background="{StaticResource Bg}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="232"/>
+            <ColumnDefinition Width="220"/>
             <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="320"/>
+            <ColumnDefinition Width="300"/>
         </Grid.ColumnDefinitions>
 
         <!-- ================= Sidebar ================= -->
         <Border Background="{StaticResource Sidebar}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
-            <Grid Margin="14,0,14,14">
+            <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="60"/>
                     <RowDefinition Height="Auto"/>
@@ -67,8 +66,8 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
-                    <Border Width="30" Height="30" CornerRadius="9" Background="{StaticResource AccentGradient}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                    <Border Width="30" Height="30" Background="{StaticResource AccentFill}">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE7FC;" Foreground="White" FontSize="15"/>
                     </Border>
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
@@ -77,7 +76,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <TextBlock Grid.Row="1" Text="GROUPS" Style="{StaticResource Label}" Margin="10,10,0,6"/>
+                <TextBlock Grid.Row="1" Text="Groups" Style="{StaticResource Label}" Margin="18,12,0,8"/>
 
                 <ListBox x:Name="GroupList" Grid.Row="2" Style="{StaticResource BareList}"
                          ItemContainerStyle="{StaticResource NavItem}" SelectionChanged="OnGroupChanged">
@@ -98,18 +97,17 @@
                 </ListBox>
 
                 <StackPanel Grid.Row="3">
-                    <Border Style="{StaticResource Card}" Padding="12" Background="{StaticResource Surface}">
+                    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="18,14">
                         <StackPanel>
                             <CheckBox x:Name="MultiToggle" Style="{StaticResource Toggle}" Checked="OnMultiToggled" Unchecked="OnMultiToggled">
                                 <StackPanel>
                                     <TextBlock Text="Multi-Roblox" FontWeight="SemiBold"/>
-                                    <TextBlock Text="Run several clients at once" Style="{StaticResource MutedText}" FontSize="11"/>
+                                    <TextBlock Text="Several clients at once" Style="{StaticResource MutedText}" FontSize="11"/>
                                 </StackPanel>
                             </CheckBox>
-                            <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,12"/>
-                            <Grid>
+                            <Grid Margin="0,12,-8,0">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse x:Name="RunningDot" Width="7" Height="7" Fill="{StaticResource Faint}" Margin="0,0,8,0"/>
+                                    <Rectangle x:Name="RunningDot" Width="7" Height="7" Fill="{StaticResource Faint}" Margin="0,0,8,0"/>
                                     <TextBlock x:Name="RunningText" Text="No clients running" Style="{StaticResource MutedText}"/>
                                 </StackPanel>
                                 <Button x:Name="CloseAllBtn" HorizontalAlignment="Right" Style="{StaticResource GhostBtn}" Height="26"
@@ -119,7 +117,8 @@
                         </StackPanel>
                     </Border>
 
-                    <Button x:Name="SettingsBtn" Style="{StaticResource GhostBtn}" Margin="0,8,0,0" HorizontalContentAlignment="Left"
+                    <Border Height="1" Background="{StaticResource BorderBrush}"/>
+                    <Button x:Name="SettingsBtn" Style="{StaticResource GhostBtn}" Height="46" Padding="18,0" HorizontalContentAlignment="Left"
                             HorizontalAlignment="Stretch" Click="OnOpenSettings">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,10,0"/>
@@ -169,20 +168,20 @@
 
                             <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,14"/>
 
-                            <Button Style="{StaticResource GhostBtn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnImportLegacy">
+                            <Button Style="{StaticResource GhostBtn}" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnImportLegacy">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE8B5;" Margin="0,0,10,0"/>
                                     <TextBlock Text="Import from Roblox Account Manager…"/>
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource GhostBtn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnOpenDataFolder">
+                            <Button Style="{StaticResource GhostBtn}" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnOpenDataFolder">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" Margin="0,0,10,0"/>
                                     <TextBlock Text="Open data folder"/>
                                 </StackPanel>
                             </Button>
 
-                            <TextBlock Margin="2,12,0,0" Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap"
+                            <TextBlock Margin="0,12,0,0" Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap"
                                        Text="Lightweight fork of ic3w0lf22/Roblox-Account-Manager · GPL-3.0. Cookies are encrypted with Windows DPAPI and never leave this PC except to talk to roblox.com."/>
                         </StackPanel>
                     </Border>
@@ -202,7 +201,7 @@
             <!-- Top bar -->
             <Grid Margin="20,0" VerticalAlignment="Center">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MaxWidth="332"/>
+                    <ColumnDefinition Width="100*" MaxWidth="360"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
@@ -236,20 +235,22 @@
             </Grid>
 
             <!-- Header -->
-            <Grid Grid.Row="1" Margin="20,4,20,12">
+            <Border Grid.Row="1" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid Margin="20,8,12,12">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
                     <TextBlock x:Name="ViewTitle" Text="All accounts" Style="{StaticResource H1}"/>
                     <TextBlock x:Name="ViewCount" Text="0" Style="{StaticResource MutedText}" FontSize="13" Margin="10,0,0,3" VerticalAlignment="Bottom"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Style="{StaticResource IconBtn}" Content="&#xE8B3;" ToolTip="Select all (Ctrl+A)" Click="OnSelectAll"/>
+                    <Button Style="{StaticResource IconBtn}" Content="&#xE762;" ToolTip="Select all (Ctrl+A)" Click="OnSelectAll"/>
                     <Button x:Name="RefreshBtn" Style="{StaticResource IconBtn}" Content="&#xE72C;" ToolTip="Re-check all accounts" Click="OnRefreshAll"/>
                 </StackPanel>
             </Grid>
+            </Border>
 
             <!-- Account list -->
             <Grid Grid.Row="2">
-                <ListBox x:Name="AccountList" Style="{StaticResource BareList}" Margin="20,0,12,0" Padding="0,0,8,0"
+                <ListBox x:Name="AccountList" Style="{StaticResource BareList}" Margin="0"
                          ItemContainerStyle="{StaticResource CardItem}" SelectionMode="Extended"
                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
                          SelectionChanged="OnSelectionChanged" MouseDoubleClick="OnListDoubleClick">
@@ -306,7 +307,7 @@
 
                 <!-- Empty state -->
                 <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
-                    <Border Width="64" Height="64" CornerRadius="20" Background="{StaticResource AccentSoft}" HorizontalAlignment="Center">
+                    <Border Width="64" Height="64" Background="{StaticResource AccentSoft}" HorizontalAlignment="Center">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="26" Foreground="{StaticResource Accent}"/>
                     </Border>
                     <TextBlock x:Name="EmptyTitle" Text="No accounts yet" Style="{StaticResource H1}" FontSize="17" HorizontalAlignment="Center" Margin="0,16,0,4"/>
@@ -320,20 +321,20 @@
             </Grid>
 
             <!-- Launch dock -->
-            <Border Grid.Row="3" Style="{StaticResource Card}" Margin="20,12,20,20" Padding="14">
+            <Border Grid.Row="3" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <Grid Margin="0,0,0,12">
+                    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,0,20,0">
+                    <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border Background="{StaticResource Surface2}" CornerRadius="8" Padding="3" HorizontalAlignment="Left">
-                            <StackPanel Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="ModePlay" Style="{StaticResource Segment}" GroupName="mode" IsChecked="True" Checked="OnModeChanged"
                                              ToolTip="Join a game by place ID or link, optionally a specific server (Job ID)">
                                     <StackPanel Orientation="Horizontal">
@@ -363,14 +364,14 @@
                                     </StackPanel>
                                 </RadioButton>
                             </StackPanel>
-                        </Border>
                         <TextBlock x:Name="LaunchHint" Grid.Column="1" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource MutedText}" FontSize="11"/>
                     </Grid>
+                    </Border>
 
-                    <Grid Grid.Row="1">
+                    <Grid Grid.Row="1" Margin="20,16">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition x:Name="JobColumn" Width="0.75*"/>
+                            <ColumnDefinition x:Name="JobColumn" Width="0.7*"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
@@ -384,7 +385,7 @@
                                        Text="Opens the Roblox home screen, one window per selected account"/>
                         </Border>
                         <TextBox x:Name="JobBox" Grid.Column="1" Margin="8,0,0,0" Tag="Job ID (optional)" KeyDown="OnLaunchBoxKeyDown"/>
-                        <Button x:Name="SavedBtn" Grid.Column="2" Style="{StaticResource IconBtn}" Background="{StaticResource Surface2}" Margin="8,0,0,0"
+                        <Button x:Name="SavedBtn" Grid.Column="2" Style="{StaticResource IconBtn}" Background="{StaticResource Surface2}" BorderThickness="1" Margin="8,0,0,0"
                                 Content="&#xE734;" ToolTip="Saved games" PreviewMouseLeftButtonDown="OnSavedMouseDown" Click="OnOpenSaved"/>
                         <Popup x:Name="SavedPopup" PlacementTarget="{Binding ElementName=SavedBtn}" Placement="Top"
                                StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="-6" HorizontalOffset="-290">
@@ -429,7 +430,7 @@
                                 </StackPanel>
                             </Border>
                         </Popup>
-                        <Button x:Name="LaunchBtn" Grid.Column="3" Margin="8,0,0,0" Style="{StaticResource PrimaryBtn}" MinWidth="130"
+                        <Button x:Name="LaunchBtn" Grid.Column="3" Margin="8,0,0,0" Style="{StaticResource PrimaryBtn}" MinWidth="120"
                                 Click="OnLaunchClicked" IsEnabled="False">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="LaunchGlyph" Style="{StaticResource Icon}" Text="&#xE768;" FontSize="12" Margin="0,0,8,0" Foreground="White"/>
@@ -464,18 +465,21 @@
 
                 <!-- One account -->
                 <ScrollViewer x:Name="DetailsPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                    <StackPanel Margin="22,4,22,22">
-                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Avatar}" HorizontalAlignment="Center">
-                            <ContentPresenter.LayoutTransform>
-                                <ScaleTransform ScaleX="2" ScaleY="2"/>
-                            </ContentPresenter.LayoutTransform>
-                        </ContentPresenter>
-
-                        <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" HorizontalAlignment="Center" Margin="0,14,0,0"
-                                   TextTrimming="CharacterEllipsis"/>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
-                            <TextBlock Text="{Binding Handle}" Style="{StaticResource MutedText}" FontSize="13"/>
-                            <Border Margin="8,0,0,0" CornerRadius="5" Padding="7,1,7,2" VerticalAlignment="Center">
+                    <StackPanel Margin="20,8,20,20">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Avatar}" VerticalAlignment="Top">
+                                <ContentPresenter.LayoutTransform>
+                                    <ScaleTransform ScaleX="1.8" ScaleY="1.8"/>
+                                </ContentPresenter.LayoutTransform>
+                            </ContentPresenter>
+                            <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource H1}" FontSize="18" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Handle}" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis"/>
+                            <Border Margin="0,8,0,0" Padding="7,1,7,2" HorizontalAlignment="Left">
                                 <Border.Style>
                                     <Style TargetType="Border">
                                         <Setter Property="Background" Value="{StaticResource Surface3}"/>
@@ -512,7 +516,8 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </Border>
-                        </StackPanel>
+                            </StackPanel>
+                        </Grid>
 
                         <Button Style="{StaticResource PrimaryBtn}" Margin="0,20,0,0" Height="38" Click="OnLaunchClicked">
                             <StackPanel Orientation="Horizontal">
@@ -525,18 +530,18 @@
                             <Button Content="Re-sign in" Margin="4,0,0,0" Click="OnResignIn" ToolTip="Replace this account's cookie by signing in again"/>
                         </UniformGrid>
 
-                        <TextBlock Text="ALIAS" Style="{StaticResource Label}" Margin="2,22,0,6"/>
+                        <TextBlock Text="Alias" Style="{StaticResource Label}" Margin="0,22,0,6"/>
                         <TextBox Text="{Binding Alias, UpdateSourceTrigger=LostFocus}" Tag="Shown instead of the display name" MaxLength="50"/>
 
-                        <TextBlock Text="GROUP" Style="{StaticResource Label}" Margin="2,14,0,6"/>
+                        <TextBlock Text="Group" Style="{StaticResource Label}" Margin="0,14,0,6"/>
                         <TextBox x:Name="GroupBox" Text="{Binding Group, UpdateSourceTrigger=LostFocus}" Tag="e.g. Farmers, Mains" MaxLength="40"/>
 
-                        <TextBlock Text="NOTES" Style="{StaticResource Label}" Margin="2,14,0,6"/>
+                        <TextBlock Text="Notes" Style="{StaticResource Label}" Margin="0,14,0,6"/>
                         <TextBox Text="{Binding Description, UpdateSourceTrigger=LostFocus}" Tag="Anything worth remembering" Height="84"
                                  AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Padding="10,8"
                                  VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
 
-                        <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="12,10">
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1" Margin="0,20,0,0" Padding="0,12">
                             <StackPanel>
                                 <Grid>
                                     <TextBlock Text="User ID" Style="{StaticResource MutedText}"/>
@@ -563,12 +568,12 @@
                 </ScrollViewer>
 
                 <!-- Several accounts -->
-                <StackPanel x:Name="MultiPanel" Grid.Row="1" Margin="22,4,22,22" Visibility="Collapsed">
-                    <Border Width="64" Height="64" CornerRadius="20" Background="{StaticResource AccentSoft}" HorizontalAlignment="Center" Margin="0,24,0,0">
+                <StackPanel x:Name="MultiPanel" Grid.Row="1" Margin="20,8,20,20" Visibility="Collapsed">
+                    <Border Width="64" Height="64" Background="{StaticResource AccentSoft}" HorizontalAlignment="Left">
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="26" Foreground="{StaticResource Accent}"/>
                     </Border>
-                    <TextBlock x:Name="MultiTitle" Style="{StaticResource H1}" HorizontalAlignment="Center" Margin="0,14,0,4"/>
-                    <TextBlock Text="Launch them together or organise them." Style="{StaticResource MutedText}" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="MultiTitle" Style="{StaticResource H1}" Margin="0,14,0,4"/>
+                    <TextBlock Text="Launch them together or organise them." Style="{StaticResource MutedText}"/>
 
                     <Button Style="{StaticResource PrimaryBtn}" Margin="0,20,0,0" Height="38" Click="OnLaunchClicked">
                         <StackPanel Orientation="Horizontal">
@@ -577,7 +582,7 @@
                         </StackPanel>
                     </Button>
 
-                    <TextBlock Text="MOVE TO GROUP" Style="{StaticResource Label}" Margin="2,22,0,6"/>
+                    <TextBlock Text="Move to group" Style="{StaticResource Label}" Margin="0,22,0,6"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -598,8 +603,8 @@
         </Border>
 
         <!-- Toast -->
-        <Border x:Name="Toast" Grid.ColumnSpan="3" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,112"
-                Background="{StaticResource Surface3}" CornerRadius="10" Padding="14,10" Opacity="0" IsHitTestVisible="False">
+        <Border x:Name="Toast" Grid.ColumnSpan="3" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,130"
+                Background="{StaticResource Surface2}" BorderBrush="{StaticResource Surface3}" BorderThickness="1" Padding="14,10" Opacity="0" IsHitTestVisible="False">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="20" ShadowDepth="3" Opacity="0.5" Color="Black"/>
             </Border.Effect>

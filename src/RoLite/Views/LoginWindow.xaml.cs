@@ -19,6 +19,7 @@ public partial class LoginWindow : Window
     public LoginWindow(Window owner)
     {
         InitializeComponent();
+        Services.SquareCorners.Apply(this);
         Owner = owner;
         Loaded += OnLoaded;
         Closed += OnClosed;

@@ -20,7 +20,7 @@
             <Button Style="{StaticResource TitleCloseBtn}" HorizontalAlignment="Right" Content="&#xE8BB;" Click="OnClose"/>
         </Grid>
 
-        <wv2:WebView2 x:Name="Web" Grid.Row="1" DefaultBackgroundColor="#0E1016"/>
+        <wv2:WebView2 x:Name="Web" Grid.Row="1" DefaultBackgroundColor="#121315"/>
 
         <StackPanel x:Name="Loading" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
             <TextBlock x:Name="LoadingText" Text="Opening roblox.com…" Foreground="{StaticResource Muted}"

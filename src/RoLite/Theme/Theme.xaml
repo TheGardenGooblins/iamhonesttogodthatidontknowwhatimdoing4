@@ -2,17 +2,16 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- ============ Palette ============ -->
-    <Color x:Key="BgColor">#0E1016</Color>
-    <Color x:Key="SidebarColor">#12151D</Color>
-    <Color x:Key="SurfaceColor">#171B25</Color>
-    <Color x:Key="Surface2Color">#1E2330</Color>
-    <Color x:Key="Surface3Color">#262C3B</Color>
-    <Color x:Key="BorderColor">#272D3C</Color>
-    <Color x:Key="TextColor">#E8EBF2</Color>
-    <Color x:Key="MutedColor">#8D95A8</Color>
-    <Color x:Key="FaintColor">#5C6477</Color>
-    <Color x:Key="AccentColor">#6E8BFF</Color>
-    <Color x:Key="Accent2Color">#9B6BFF</Color>
+    <Color x:Key="BgColor">#121315</Color>
+    <Color x:Key="SidebarColor">#0C0D0F</Color>
+    <Color x:Key="SurfaceColor">#17191C</Color>
+    <Color x:Key="Surface2Color">#1D1F23</Color>
+    <Color x:Key="Surface3Color">#2B2E34</Color>
+    <Color x:Key="BorderColor">#2A2D32</Color>
+    <Color x:Key="TextColor">#F1F2F4</Color>
+    <Color x:Key="MutedColor">#A0A5AE</Color>
+    <Color x:Key="FaintColor">#747A84</Color>
+    <Color x:Key="AccentColor">#5C9DFF</Color>
     <Color x:Key="SuccessColor">#3DD68C</Color>
     <Color x:Key="WarnColor">#F5B544</Color>
     <Color x:Key="DangerColor">#FF5C7A</Color>
@@ -30,21 +29,19 @@
     <SolidColorBrush x:Key="Success" Color="{StaticResource SuccessColor}"/>
     <SolidColorBrush x:Key="Warn" Color="{StaticResource WarnColor}"/>
     <SolidColorBrush x:Key="Danger" Color="{StaticResource DangerColor}"/>
-    <SolidColorBrush x:Key="AccentSoft" Color="#1F6E8BFF"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#245C9DFF"/>
     <SolidColorBrush x:Key="DangerSoft" Color="#1FFF5C7A"/>
     <SolidColorBrush x:Key="HoverOverlay" Color="#0FFFFFFF"/>
 
-    <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="{StaticResource AccentColor}" Offset="0"/>
-        <GradientStop Color="{StaticResource Accent2Color}" Offset="1"/>
-    </LinearGradientBrush>
+    <!-- Accent is for text, icons and markers; AccentFill sits behind white text -->
+    <SolidColorBrush x:Key="AccentFill" Color="#2B6BE8"/>
 
     <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
 
-    <CornerRadius x:Key="Radius">8</CornerRadius>
-    <CornerRadius x:Key="RadiusLg">12</CornerRadius>
+    <CornerRadius x:Key="Radius">0</CornerRadius>
+    <CornerRadius x:Key="RadiusLg">0</CornerRadius>
 
     <!-- ============ Text ============ -->
     <Style x:Key="Icon" TargetType="TextBlock">
@@ -60,10 +57,9 @@
         <Setter Property="Foreground" Value="{StaticResource Text}"/>
     </Style>
     <Style x:Key="Label" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="11"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="{StaticResource Faint}"/>
-        <Setter Property="Margin" Value="2,0,0,6"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+        <Setter Property="Margin" Value="0,0,0,6"/>
     </Style>
     <Style x:Key="MutedText" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{StaticResource Muted}"/>
@@ -77,6 +73,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="14,0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="Height" Value="34"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="FontWeight" Value="Medium"/>
@@ -89,7 +86,7 @@
                         <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource Radius}"/>
                         <Border x:Name="hover" Background="{StaticResource HoverOverlay}" CornerRadius="{StaticResource Radius}" Opacity="0"/>
-                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -113,7 +110,7 @@
     </Style>
 
     <Style x:Key="PrimaryBtn" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Background" Value="{StaticResource AccentGradient}"/>
+        <Setter Property="Background" Value="{StaticResource AccentFill}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Foreground" Value="White"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -256,15 +253,15 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <ContentPresenter VerticalAlignment="Center" Margin="0,0,12,0"/>
-                        <Border x:Name="track" Grid.Column="1" Width="38" Height="22" CornerRadius="11"
+                        <Border x:Name="track" Grid.Column="1" Width="36" Height="20"
                                 Background="{StaticResource Surface3}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
-                            <Ellipse x:Name="knob" Width="14" Height="14" Fill="{StaticResource Muted}"
-                                     HorizontalAlignment="Left" Margin="4,0,0,0"/>
+                            <Rectangle x:Name="knob" Width="12" Height="12" Fill="{StaticResource Muted}"
+                                       HorizontalAlignment="Left" Margin="3,0,0,0"/>
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="track" Property="Background" Value="{StaticResource AccentGradient}"/>
+                            <Setter TargetName="track" Property="Background" Value="{StaticResource AccentFill}"/>
                             <Setter TargetName="track" Property="BorderThickness" Value="0"/>
                             <Setter TargetName="knob" Property="Fill" Value="White"/>
                             <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
@@ -286,7 +283,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="bd" Background="Transparent" CornerRadius="6" Padding="12,6">
+                    <Border x:Name="bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="14,11,14,9">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -294,8 +291,11 @@
                             <Setter Property="Foreground" Value="{StaticResource Text}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="bd" Property="Background" Value="{StaticResource Surface3}"/>
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Accent}"/>
                             <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{StaticResource HoverOverlay}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -308,16 +308,16 @@
         <Setter Property="Foreground" Value="{StaticResource Muted}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-        <Setter Property="Margin" Value="0,1"/>
+        <Setter Property="Margin" Value="0"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
                     <Grid>
-                        <Border x:Name="bd" Background="Transparent" CornerRadius="{StaticResource Radius}" Padding="10,8">
+                        <Border x:Name="bd" Background="Transparent" Padding="18,9">
                             <ContentPresenter/>
                         </Border>
-                        <Border x:Name="bar" Width="3" Height="16" CornerRadius="2" HorizontalAlignment="Left"
-                                Background="{StaticResource AccentGradient}" Visibility="Collapsed"/>
+                        <Border x:Name="bar" Width="3" HorizontalAlignment="Left"
+                                Background="{StaticResource Accent}" Visibility="Collapsed"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -339,22 +339,24 @@
     <Style x:Key="CardItem" TargetType="ListBoxItem">
         <Setter Property="Foreground" Value="{StaticResource Text}"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-        <Setter Property="Margin" Value="0,0,0,6"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <Border x:Name="bd" Background="{StaticResource Surface}" BorderBrush="{StaticResource BorderBrush}"
-                            BorderThickness="1" CornerRadius="{StaticResource RadiusLg}" Padding="12,10">
-                        <ContentPresenter/>
-                    </Border>
+                    <Grid>
+                        <Border x:Name="bd" Background="Transparent" BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="0,0,0,1" Padding="20,11">
+                            <ContentPresenter/>
+                        </Border>
+                        <Border x:Name="bar" Width="3" HorizontalAlignment="Left" Background="{StaticResource Accent}" Visibility="Collapsed"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bd" Property="Background" Value="{StaticResource Surface2}"/>
+                            <Setter TargetName="bd" Property="Background" Value="{StaticResource HoverOverlay}"/>
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{StaticResource AccentSoft}"/>
-                            <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            <Setter TargetName="bar" Property="Visibility" Value="Visible"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -375,7 +377,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="t" Background="{StaticResource Surface3}" CornerRadius="3"/>
+                    <Border x:Name="t" Background="{StaticResource Surface3}"/>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="t" Property="Background" Value="{StaticResource Faint}"/>
@@ -444,7 +446,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="bd" Background="Transparent" CornerRadius="6" Padding="10,7" MinWidth="180">
+                    <Border x:Name="bd" Background="Transparent" Padding="10,7" MinWidth="180">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="24"/>
@@ -484,7 +486,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
-                    <Border Background="{StaticResource Surface3}" CornerRadius="6" Padding="8,5">
+                    <Border Background="{StaticResource Surface2}" BorderBrush="{StaticResource Surface3}" BorderThickness="1" Padding="8,5">
                         <ContentPresenter/>
                     </Border>
                 </ControlTemplate>
