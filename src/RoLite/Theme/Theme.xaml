@@ -218,7 +218,8 @@
                                        Margin="{TemplateBinding Padding}" Padding="2,0,0,0" IsHitTestVisible="False"
                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Visibility="Collapsed"
                                        TextTrimming="CharacterEllipsis"/>
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                            <!-- WPF applies the TextBox's Padding to this host itself; a margin here would double it -->
+                            <ScrollViewer x:Name="PART_ContentHost"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Grid>
                     </Border>
